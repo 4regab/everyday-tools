@@ -90,5 +90,30 @@ const abs = [];
 for (const p of files) if (p.endsWith('.html')) for (const m of readFileSync(p, 'utf8').matchAll(/\b(?:src|href)\s*=\s*"(\/[^"]*)"/g)) abs.push(relative(root, p) + ': ' + m[1]);
 ok(abs.length === 0, 'no root-absolute links (relative links only)' + (abs.length ? ': ' + abs.join(', ') : ''));
 
+// 6. Fix round 1
+import { spawnSync } from 'node:child_process';
+const nt = spawnSync(process.execPath, [join(root, 'tools', 'num.test.mjs')], { encoding: 'utf8' });
+ok(nt.status === 0, 'number reader unit tests pass (tools/num.test.mjs): ' + ((nt.stdout || '').trim().split('\n').pop()));
+const readers = [], oldParsers = [];
+for (const t of ready) {
+  const js = join(root, 'tools', t.slug, 'tool.js');
+  if (!existsSync(js)) continue;
+  const src = readFileSync(js, 'utf8'), html = read('tools/' + t.slug + '/index.html');
+  if (/ET\.num\b|ET\.numError/.test(src) && !/assets\/num\.js/.test(html)) readers.push(t.slug);
+  if (/replace\(\s*','\s*,\s*'\.'\s*\)/.test(src)) oldParsers.push(t.slug);
+}
+for (const f of ['photo-size-fixer/crop.js', 'photo-size-fixer/pdf.js']) if (/replace\(\s*','\s*,\s*'\.'\s*\)/.test(read('tools/' + f))) oldParsers.push(f);
+ok(readers.length === 0, 'every page that reads numbers loads assets/num.js' + (readers.length ? ': ' + readers.join(', ') : ''));
+ok(oldParsers.length === 0, 'no tool turns a comma into a dot by itself (all use the shared reader)' + (oldParsers.length ? ': ' + oldParsers.join(', ') : ''));
+const lic = read('licenses/index.html');
+ok(['cmaps', 'iccs'].every((d) => lic.includes('../vendor/pdfjs/' + d + '/LICENSE') && existsSync(join(root, 'vendor/pdfjs', d, 'LICENSE'))), 'licenses page links the PDF.js cmaps and iccs license files');
+ok(/const CACHE = 'everyday-tools-v(?:[4-9]|\d{2,})'/.test(read('sw.js')), 'service worker cache version is v4 or newer');
+const chk = []; // checkboxes must sit inside a label (the label is the 44 px tap target)
+for (const t of ready) {
+  const h = read('tools/' + t.slug + '/index.html');
+  for (const m of h.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)) { const before = h.slice(0, m.index); if (before.lastIndexOf('<label') < before.lastIndexOf('</label>') || before.lastIndexOf('<label') < 0) chk.push(t.slug); }
+}
+ok(chk.length === 0, 'every checkbox in the page files sits inside a label' + (chk.length ? ': ' + chk.join(', ') : ''));
+
 console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nAll checks passed');
 process.exit(fails ? 1 : 0);
