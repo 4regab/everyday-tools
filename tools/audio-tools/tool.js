@@ -5,7 +5,7 @@
   const { download } = window.ET;
   const $ = (id) => document.getElementById(id);
   const MAX_FILE = 100 * 1024 * 1024;
-  const MIN_SEL = 0.05; // seconds
+  const MIN_SEL = 0.1; // shortest clip, seconds
   const names = { 'p-trim': 'trim', 'p-extract': 'extract', 'p-record': 'record' };
   const tabs = window.ET.tabs($('tablist'), { onChange: (id) => { history.replaceState(null, '', '#' + names[id]); if (id === 'p-trim') drawWave(); } });
   for (const [id, n] of Object.entries(names)) if (n === location.hash.slice(1)) tabs.show(id);
@@ -73,10 +73,24 @@
       g.fillStyle = '#fff'; g.fillRect(x - 5 * dpr, H / 2 - 1 * dpr, 10 * dpr, 2 * dpr); g.fillStyle = '#7c2d12';
     }
   }
+  // What is wrong with the typed start and end, in plain words. '' means the range can be saved.
+  function rangeProblem(a, b) {
+    if (!isFinite(a) || !isFinite(b)) return 'Type a start time and an end time in seconds.';
+    if (a > b) return 'The start is after the end. Make the end later than the start.';
+    if (a < 0 || b > tb.duration + 0.005) return 'This range is outside the file. The file is ' + tb.duration.toFixed(2) + ' seconds long.'; // 0.005: the boxes show 2 decimals
+    if (b - a < MIN_SEL - 1e-6) return 'This clip would be shorter than 0.1 seconds. Pick a longer part.';
+    return '';
+  }
+  const trimProblem = () => window.ET.numError($('tr-start').value) || window.ET.numError($('tr-end').value) || rangeProblem(window.ET.num($('tr-start').value), window.ET.num($('tr-end').value));
+  function showTrim(problem) {
+    $('tr-info').textContent = problem || 'Selected ' + (selB - selA).toFixed(2) + ' s of ' + tb.duration.toFixed(2) + ' s (from ' + clock(selA) + ' to ' + clock(selB) + ').';
+    $('tr-info').classList.toggle('text-red-800', !!problem);
+    $('tr-dl').disabled = !!problem;
+  }
   function sync(fromInputs) {
     selA = Math.max(0, Math.min(selA, tb.duration)); selB = Math.max(selA + MIN_SEL, Math.min(selB, tb.duration)); selA = Math.min(selA, selB - MIN_SEL);
     if (!fromInputs) { $('tr-start').value = selA.toFixed(2); $('tr-end').value = selB.toFixed(2); }
-    $('tr-info').textContent = 'Selected ' + (selB - selA).toFixed(2) + ' s of ' + tb.duration.toFixed(2) + ' s (from ' + clock(selA) + ' to ' + clock(selB) + ').';
+    showTrim(rangeProblem(selA, selB));
     drawWave();
   }
   function stopPlay() { if (playing) { try { playing.stop(); } catch (e) { /* already stopped */ } playing = null; } if (playCtx) { playCtx.close().catch(() => {}); playCtx = null; } $('tr-play').textContent = 'Play selection'; }
@@ -92,14 +106,15 @@
     note('tr-msg', 'Opened: ' + tb.duration.toFixed(2) + ' seconds, ' + (tb.numberOfChannels === 1 ? 'mono' : tb.numberOfChannels + ' channels') + '. The browser changes the sound to ' + tb.sampleRate + ' Hz when it opens a file, so the WAV you save is ' + tb.sampleRate + ' Hz, whatever the original was.');
     $('tr-stage').hidden = false; sync();
   });
-  for (const [id, set] of [['tr-start', (v) => { selA = v; }], ['tr-end', (v) => { selB = v; }]]) {
+  for (const id of ['tr-start', 'tr-end']) {
     $(id).addEventListener('input', () => {
-      const v = window.ET.num($(id).value);
       if (!tb) return;
-      if (isFinite(v)) { set(v); sync(true); } else if (window.ET.numError($(id).value)) $('tr-info').textContent = window.ET.numError($(id).value);
+      const problem = trimProblem();
+      if (problem) return showTrim(problem); // keep what was typed and say what is wrong; the last good range stays on the wave
+      selA = window.ET.num($('tr-start').value); selB = window.ET.num($('tr-end').value); sync(true);
     });
   }
-  for (const id of ['tr-start', 'tr-end']) $(id).addEventListener('change', () => sync());
+  for (const id of ['tr-start', 'tr-end']) $(id).addEventListener('change', () => { if (tb && !trimProblem()) sync(); });
 
   let drag = null;
   const timeAt = (ev) => { const r = wave.getBoundingClientRect(); return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * tb.duration; };
@@ -132,7 +147,7 @@
     playing.start(0, selA, selB - selA);
     $('tr-play').textContent = 'Stop playing';
   });
-  $('tr-dl').addEventListener('click', () => { if (tb) download(toWav(tb, selA, selB), tbName + '-trimmed.wav'); });
+  $('tr-dl').addEventListener('click', () => { if (tb && !$('tr-dl').disabled) download(toWav(tb, selA, selB), tbName + '-trimmed.wav'); });
 
   // ---------- B. Audio from video ----------
   let eb = null, ebName = 'video';
