@@ -7,6 +7,16 @@
   <meta name="description" content="Turn pasted notes into flashcards you can flip and shuffle, build a day-by-day exam study plan, and use a Pomodoro focus timer with a beep. Free, runs in your browser.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../assets/styles.css">
+  <style>
+    @media print {
+      main > p, main > section[aria-labelledby=how], .hint, label, input, textarea, select { display: none !important; }
+      .card { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+      #p-cards > :not(#fc-study), #fc-study > :not(h2):not(#fc-card):not(#fc-progress) { display: none !important; }
+      #p-plan > :not(#ex-summary):not(#ex-plan) { display: none !important; }
+      #p-timer > :not(.text-center) { display: none !important; }
+      #fc-card { border: 1px solid #000 !important; }
+    }
+  </style>
 </head>
 <body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>

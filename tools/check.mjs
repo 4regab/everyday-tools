@@ -124,5 +124,10 @@ for (const t of ready) { const h = read('tools/' + t.slug + '/index.html'); if (
 ok(qty.length === 0, 'every page with a data-qty box loads assets/num.js (it shows the 1.000 hint)' + (qty.length ? ': ' + qty.join(', ') : ''));
 ok(/id="cv-autosave"[^>]*checked/.test(read('tools/cv-builder/index.html')), 'CV builder has the Save as I type switch, on by default');
 
+// 8. Fix round 3
+ok(/const CACHE = 'everyday-tools-v(?:[6-9]|\d{2,})'/.test(read('sw.js')), 'service worker cache version is v6 or newer');
+ok(/@media print\{[^}]*#site-header/.test(read('assets/styles.css')), 'the shared stylesheet hides the site header, footer, buttons and tabs when printing');
+ok(/#pv-h\s*\{\s*display:\s*none/.test(read('tools/cv-builder/index.html')), 'CV builder hides the Preview heading when printing');
+ok(['study-kit', 'bill-splitter'].every((s) => /@media print/.test(read('tools/' + s + '/index.html'))), 'study kit and bill splitter have their own print rules');
 console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nAll checks passed');
 process.exit(fails ? 1 : 0);

@@ -10,6 +10,9 @@ Saves a screenshot per page and tab in <out-dir>/shots and a results.json.
 import json, os, re, sys, base64, subprocess
 from urllib.parse import urlparse
 sys.path.insert(0, os.environ.get('PYLIB') or os.environ.get('KIROCREW_SCRATCH', '') + '/pylib')
+if os.environ.get('PWLIB'): sys.path.insert(0, os.environ['PWLIB'])  # a newer Playwright python package, when the installed one cannot drive the browsers
+BROWSER = os.environ.get('BROWSER', 'chromium')  # chromium (default), firefox or webkit. BROWSER_EXE gives the program path (CHROME still works for chromium)
+BROWSER_EXE = os.environ.get('BROWSER_EXE') or (os.environ.get('CHROME') if BROWSER == 'chromium' else None) or None
 from playwright.sync_api import sync_playwright, expect
 
 BASE = sys.argv[1].rstrip('/') + '/'
@@ -124,9 +127,9 @@ def decode(png_bytes):
 
 def run_vp(p, vp_name, vp):
     print('\n=== ' + vp_name + ' ' + str(vp) + ' ===', flush=True)
-    ctx = p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']).new_context(viewport=vp, is_mobile=(vp_name == 'phone'), has_touch=(vp_name == 'phone'), accept_downloads=True, locale='en-US', timezone_id='America/Los_Angeles')
+    ctx = getattr(p, BROWSER).launch(executable_path=BROWSER_EXE, args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] if BROWSER == 'chromium' else []).new_context(viewport=vp, **({'is_mobile': vp_name == 'phone'} if BROWSER != 'firefox' else {}), has_touch=(vp_name == 'phone'), accept_downloads=True, locale='en-US', timezone_id='America/Los_Angeles')
     try:
-        ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE.rstrip('/'))
+        if BROWSER == 'chromium': ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE.rstrip('/'))
     except Exception:
         pass
     requests, errors = [], []
@@ -953,7 +956,7 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} audio: recording saved ({d.value.suggested_filename}, {os.path.getsize(rf)} bytes), message says not MP3', os.path.getsize(rf) > 1000 and d.value.suggested_filename.split('.')[-1] in ('webm', 'm4a', 'ogg') and 'not MP3' in pg.inner_text('#rc-msg'), pg.inner_text('#rc-msg'))
         shot(pg, 'audio', 'record'); audit(pg, 'audio-record'); pg.close()
         # microphone denied: a browser with a fake device but no automatic permission
-        b2 = p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--use-fake-device-for-media-stream'])
+        b2 = getattr(p, BROWSER).launch(executable_path=BROWSER_EXE, args=['--use-fake-device-for-media-stream'] if BROWSER == 'chromium' else [])
         p2 = b2.new_context(viewport=vp).new_page(); p2.goto(BASE + 'tools/audio-tools/index.html#record'); p2.wait_for_selector('#site-header a'); p2.click('#rc-start'); p2.wait_for_timeout(1500)
         check(f'{vp_name} audio: microphone denied gives a plain message and the button works again', 'microphone is blocked' in p2.inner_text('#rc-msg') and p2.is_enabled('#rc-start'), p2.inner_text('#rc-msg'))
         shot(p2, 'audio', 'mic-denied'); b2.close()
@@ -1459,6 +1462,71 @@ def run_vp(p, vp_name, vp):
         T2('7 CV builder: the shared-computer warning sits next to the switch', cv_warning)
 
         check(f'{vp_name} fix2 no script errors on the fix pages', not errs4, errs4[:4])
+
+    # ---------- fix round 3: one test per finding (set ONLY=fix3 to run just these; each fails on commit a4a25ac) ----------
+    if sel_ok('fix3'):
+        import time
+        errs5 = []
+
+        def fresh3(path, tab=None):
+            g = ctx.new_page(); g.set_default_timeout(8000); g.on('pageerror', lambda e: errs5.append(path + ': ' + str(e)))
+            g.goto(BASE + path); g.wait_for_selector('#site-header a')
+            if tab: g.click(tab)
+            return g
+
+        def T3(name, fn):
+            try:
+                r = fn()
+                check(f'{vp_name} fix3 {name}', r is True or (isinstance(r, tuple) and r[0]), r if not r is True else '')
+            except Exception as e:
+                check(f'{vp_name} fix3 {name}', False, str(e)[:200])
+
+        SHOWN = "s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }"
+
+        # 1. CV: the Preview heading is not printed
+        def cv_print():
+            g = fresh3('tools/cv-builder/index.html'); g.fill('#cv-name', 'Ana Reyes'); g.emulate_media(media='print')
+            r = (g.evaluate(SHOWN, '#pv-h'), g.evaluate(SHOWN, '#cv'), g.evaluate(SHOWN, '#site-header')); g.close()
+            return (r == (False, True, False), r)
+        T3('1 CV builder: printing hides the Preview heading and the site header, and shows the CV', cv_print)
+
+        # 2. Ctrl+P on study kit and bill splitter prints the result only; every page prints without header, nav and footer
+        def study_print():
+            g = fresh3('tools/study-kit/index.html', '#t-plan'); g.fill('#ex-start', '2026-12-04'); g.fill('#ex-date', '2026-12-10'); g.click('#ex-make'); g.emulate_media(media='print')
+            r = {s: g.evaluate(SHOWN, s) for s in ['#site-header', '#site-footer', '#tablist', '#ex-start', '#ex-make', '#ex-plan li', '#ex-summary', 'h1']}
+            g.close()
+            return (r == {'#site-header': False, '#site-footer': False, '#tablist': False, '#ex-start': False, '#ex-make': False, '#ex-plan li': True, '#ex-summary': True, 'h1': True}, r)
+        T3('2 study kit planner: Ctrl+P hides header, tabs, form and buttons and keeps the plan', study_print)
+
+        def study_cards_print():
+            g = fresh3('tools/study-kit/index.html'); g.fill('#fc-notes', 'a - b'); g.click('#fc-make'); g.emulate_media(media='print')
+            r = {s: g.evaluate(SHOWN, s) for s in ['#site-footer', '#fc-notes', '#fc-make', '#fc-delete', '#fc-next', '#fc-card']}; g.close()
+            return (r == {'#site-footer': False, '#fc-notes': False, '#fc-make': False, '#fc-delete': False, '#fc-next': False, '#fc-card': True}, r)
+        T3('2 study kit flashcards: Ctrl+P hides the notes box and buttons and keeps the card', study_cards_print)
+
+        def bill_print():
+            g = fresh3('tools/bill-splitter/index.html')
+            for nm in ['Ana', 'Ben']: g.fill('#sp-name', nm); g.click('#sp-addp')
+            g.fill('#e-desc', 'Hotel'); g.fill('#e-amt', '100'); g.click('#e-add'); g.emulate_media(media='print')
+            r = {s: g.evaluate(SHOWN, s) for s in ['#site-header', '#site-footer', '#sp-link', '#sp-copy', '#sp-delete', '#sp-name', '#e-add', '#sp-pay li', '#sp-bal tr']}; g.close()
+            r.pop('#sp-delete')
+            return (r == {'#site-header': False, '#site-footer': False, '#sp-link': False, '#sp-copy': False, '#sp-name': False, '#e-add': False, '#sp-pay li': True, '#sp-bal tr': True}, r)
+        T3('2 bill splitter: Ctrl+P hides header, footer, share box, forms and buttons and keeps who pays whom and the balances', bill_print)
+
+        def all_pages_print():
+            bad = []
+            for key, path in PAGES:
+                g = fresh3(path); g.emulate_media(media='print')
+                s = {sel: g.evaluate(SHOWN, sel) for sel in ['#site-header', '#site-footer']}
+                if any(s.values()): bad.append((key, s))
+                b = g.evaluate("() => [...document.querySelectorAll('main .btn, main .btn-2, [role=tablist]')].filter(e => e.getClientRects().length > 0).length")
+                if b: bad.append((key, 'buttons or tabs still shown', b))
+                g.close()
+            return (not bad, bad[:4])
+        T3('2 every page: printing hides the header, footer, shared buttons and tab lists', all_pages_print)
+
+        # (more fix3 tests are added above this line)
+        check(f'{vp_name} fix3 no script errors on the fix pages', not errs5, errs5[:4])
 
     foreign = sorted({u for u in requests if not u.startswith(('data:', 'blob:')) and urlparse(u).netloc != HOST})
     check(f'{vp_name}: every request went to {HOST} ({len(requests)} requests)', not foreign, foreign[:5])

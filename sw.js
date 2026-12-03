@@ -1,6 +1,6 @@
 /* Offline copy. Network first, so updates show up; falls back to the saved copy when offline.
    Only same-host GET requests are saved. Bump CACHE to drop old copies. */
-const CACHE = 'everyday-tools-v5';
+const CACHE = 'everyday-tools-v6';
 
 // Step 2 and 3 pages are saved on install, so they work offline even before first use.
 // Step 3 heavy libraries (Mermaid, OCR program and English data, password rater) are NOT listed here, so a first visit stays light;

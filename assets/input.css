@@ -21,3 +21,11 @@
   .result { @apply rounded-lg border border-teal-700 bg-teal-50 p-3 text-lg font-semibold text-stone-900; }
   .copy-btn { @apply inline-flex min-h-11 min-w-20 cursor-pointer items-center justify-center rounded-lg border border-stone-500 bg-white px-3 py-1 text-sm font-semibold text-stone-900 hover:bg-stone-100; }
 }
+
+/* Print, for every page: no site header, footer, buttons or tabs, so Ctrl+P prints the page content only.
+   Pages with a real print layout (CV, invoice, printables, study kit, bill splitter) add their own rules in their own file. */
+@media print {
+  #site-header, #site-footer, noscript, [role=tablist], a[href="#main"], .btn, .btn-2, .copy-btn, .tab { display: none !important; }
+  html, body { background: #fff !important; }
+  main { max-width: none !important; padding: 0 !important; }
+}
