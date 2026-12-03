@@ -52,7 +52,9 @@
   const tabs = window.ET.tabs($('tablist'), { onChange: (id) => history.replaceState(null, '', '#' + id.slice(2)) });
   if (location.hash) tabs.show('p-' + location.hash.slice(1));
 
-  // Regex tester (the browser's own RegExp). shortcut: no time limit on a runaway pattern, so a worker with a timeout would be the upgrade.
+  // Regex tester (the browser's own RegExp). The match runs in a worker (assets/regex-worker.js) that is stopped after 1 second.
+  let worker = null, job = 0, stopTimer = 0;
+  const stopWorker = () => { clearTimeout(stopTimer); if (worker) { worker.terminate(); worker = null; } };
   function tester() {
     const flagBox = (f, label) => el('label', { class: 'flex min-h-11 items-center gap-2 text-base' }, el('input', { type: 'checkbox', class: 'h-6 w-6', id: 'rx-flag-' + f }), label);
     const wrap = el('div', { class: 'mt-4 rounded-lg border border-stone-300 bg-stone-50 p-4' },
@@ -73,15 +75,32 @@
   }
   function run() {
     const status = $('rx-status'), view = $('rx-view'), list = $('rx-list');
+    stopWorker();
+    const id = ++job;
     view.textContent = ''; list.textContent = '';
     const pat = $('rx-pattern').value, text = $('rx-text').value;
     if (!pat) { status.textContent = 'Type a pattern.'; view.textContent = text; return; }
     if (text.length > 20000) { status.textContent = 'Please test with less than 20,000 characters.'; return; }
     const flags = 'g' + ['i', 'm', 's'].filter((f) => $('rx-flag-' + f).checked).join('');
-    let re;
-    try { re = new RegExp(pat, flags); } catch (e) { status.textContent = 'Not a valid pattern: ' + e.message; view.textContent = text; return; }
-    const found = [];
-    for (const m of text.matchAll(re)) { found.push(m); if (found.length >= 200) break; }
+    try { new RegExp(pat, flags); } catch (e) { status.textContent = 'Not a valid pattern: ' + e.message; view.textContent = text; return; }
+    // The pattern is valid. Match in the worker; a newer run or a 1 second limit stops the old one.
+    worker = new Worker('../../assets/regex-worker.js');
+    view.textContent = text;
+    stopTimer = setTimeout(() => {
+      stopWorker();
+      status.textContent = 'This pattern is too slow on this text. Try a simpler pattern.';
+    }, 1000);
+    worker.onmessage = (ev) => {
+      if (ev.data.id !== id) return;
+      stopWorker();
+      if (ev.data.error) { status.textContent = 'Not a valid pattern: ' + ev.data.error; return; }
+      show(ev.data.found.map((m) => Object.assign([m.id0, ...m.groups], { index: m.index })), text);
+    };
+    worker.postMessage({ id, pat, flags, text });
+  }
+  function show(found, text) {
+    const status = $('rx-status'), view = $('rx-view'), list = $('rx-list');
+    view.textContent = ''; list.textContent = '';
     status.textContent = found.length === 0 ? 'No matches.' : found.length + (found.length >= 200 ? '+ matches (showing the first 200)' : found.length === 1 ? ' match' : ' matches');
     let pos = 0;
     for (const m of found) {
