@@ -5,6 +5,7 @@
   const { el, download } = window.ET;
   const $ = (id) => document.getElementById(id);
   const KEY = 'everyday-tools:cv';
+  const OFF_KEY = 'everyday-tools:cv-autosave-off'; // only set while the switch is off
   const TEMPLATES = ['classic', 'modern', 'compact'];
   const CONTACT = { name: 'cv-name', title: 'cv-title', email: 'cv-email', phone: 'cv-phone', loc: 'cv-loc', link: 'cv-link' };
 
@@ -124,18 +125,32 @@
   // ---- autosave in this browser ----
   const say = (t) => { $('cv-store').textContent = t; };
   let timer = 0;
+  let autosave = true;
+  try { autosave = localStorage.getItem(OFF_KEY) === null; } catch (e) { /* blocked storage: nothing to remember */ }
+  $('cv-autosave').checked = autosave;
+  const OFF_TEXT = 'Autosave is off. Nothing is saved in this browser, so your CV is gone when you close this page. Use Save as a file to keep it.';
   function save() {
+    if (!autosave) return;
     try { localStorage.setItem(KEY, JSON.stringify(read())); say('Autosave is on. Saved in this browser. Nothing is uploaded.'); }
     catch (e) { say('Autosave is not available in this browser (private mode or blocked storage). Use Save as a file instead.'); }
   }
-  function changed() { render(); clearTimeout(timer); timer = setTimeout(save, 300); }
+  function changed() { render(); clearTimeout(timer); timer = autosave ? setTimeout(save, 300) : 0; }
+  // The switch: off deletes the saved copy at once and stops saving; the choice itself is remembered.
+  $('cv-autosave').addEventListener('change', (e) => {
+    autosave = e.target.checked;
+    clearTimeout(timer); timer = 0;
+    try {
+      if (autosave) { localStorage.removeItem(OFF_KEY); save(); }
+      else { localStorage.setItem(OFF_KEY, '1'); localStorage.removeItem(KEY); say(OFF_TEXT); }
+    } catch (err) { say('Could not reach the saved data in this browser.'); }
+  });
   document.querySelectorAll('main').forEach((m) => { m.addEventListener('input', (e) => { if (e.target.id !== 'cv-import') changed(); }); m.addEventListener('change', (e) => { if (e.target.id !== 'cv-import') changed(); }); });
   // flush on leave so a quick close does not lose the last words
   window.addEventListener('pagehide', () => { if (timer) { clearTimeout(timer); timer = 0; save(); } });
 
   $('cv-delete').addEventListener('click', () => {
     clearTimeout(timer); timer = 0;
-    try { localStorage.removeItem(KEY); say('Deleted. Nothing is saved in this browser now. Typing again turns autosave back on.'); } catch (e) { say('Could not reach the saved data in this browser.'); }
+    try { localStorage.removeItem(KEY); say(autosave ? 'Deleted. Nothing is saved in this browser now. Typing again turns autosave back on.' : 'Deleted. Nothing is saved in this browser now. Autosave is off.'); } catch (e) { say('Could not reach the saved data in this browser.'); }
   });
 
   // ---- file save and open ----
@@ -164,7 +179,8 @@
 
   // ---- start ----
   let start = null;
-  try { start = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { start = null; }
-  if (start) { write(start); say('Loaded your saved CV from this browser. Autosave is on. Press Delete my saved data to remove it.'); }
+  try { if (autosave) start = clean(JSON.parse(localStorage.getItem(KEY))); else localStorage.removeItem(KEY); } catch (e) { start = null; }
+  if (!autosave) { say(OFF_TEXT); addEntry('exp'); addEntry('edu'); render(); }
+  else if (start) { write(start); say('Loaded your saved CV from this browser. Autosave is on. Press Delete my saved data to remove it.'); }
   else { addEntry('exp'); addEntry('edu'); render(); }
 })();

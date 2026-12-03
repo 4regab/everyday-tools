@@ -28,8 +28,10 @@
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
     <section class="card mt-6" aria-labelledby="save-h">
-      <h2 id="save-h" class="text-lg font-bold">Your CV is saved in this browser as you type</h2>
+      <h2 id="save-h" class="text-lg font-bold">Saving your CV in this browser</h2>
       <p class="hint mt-1" id="cv-store" role="status">Autosave is on. The copy stays on this device only. Nothing is uploaded.</p>
+      <p class="mt-2 rounded-lg border border-amber-700 bg-amber-50 p-3 text-sm text-amber-900">On a shared computer, such as a library or school PC, turn this off. Otherwise the next person could open your name, phone and email.</p>
+      <label class="mt-2 flex min-h-11 items-center gap-2 text-base font-semibold"><input type="checkbox" class="h-6 w-6" id="cv-autosave" checked> Save as I type</label>
       <div class="mt-3 flex flex-wrap gap-2">
         <button type="button" class="btn-2" id="cv-delete">Delete my saved data</button>
         <button type="button" class="btn-2" id="cv-export">Save as a file (.json)</button>
@@ -100,7 +102,7 @@
 
     <section class="mt-8" aria-labelledby="how">
       <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">Type in the form and the CV below it updates. Everything you type is shown as plain text, so nothing you paste can change the page. Your CV is saved in this browser as you type, so you can come back later. Press Delete my saved data to remove it. You can also save the CV as a small file and open it again on this or another device. Printing uses your browser's print window, which can save a PDF. A one-column layout with standard headings (Summary, Experience, Education, Skills, Projects) is easiest for application systems to read. Put one achievement on each line of a job.</p>
+      <p class="mt-2 text-stone-700">Type in the form and the CV below it updates. Everything you type is shown as plain text, so nothing you paste can change the page. Your CV is saved in this browser as you type, so you can come back later. Turn off Save as I type to stop this; that also deletes the saved copy. Press Delete my saved data to remove it. You can also save the CV as a small file and open it again on this or another device. Printing uses your browser's print window, which can save a PDF. A one-column layout with standard headings (Summary, Experience, Education, Skills, Projects) is easiest for application systems to read. Put one achievement on each line of a job.</p>
     </section>
   </main>
   <footer id="site-footer"></footer>
