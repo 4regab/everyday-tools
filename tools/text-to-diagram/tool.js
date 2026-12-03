@@ -1,5 +1,5 @@
 /* Text to diagram. Draws with Mermaid (stored in vendor/mermaid, pinned to one version).
-   The picture is made from the SVG text with DOMParser, never with innerHTML. */
+   The picture is made from the SVG text with DOMParser, never as raw page HTML. */
 (function () {
   'use strict';
   const { download } = window.ET;
