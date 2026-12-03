@@ -115,5 +115,14 @@ for (const t of ready) {
 }
 ok(chk.length === 0, 'every checkbox in the page files sits inside a label' + (chk.length ? ': ' + chk.join(', ') : ''));
 
+// 7. Fix round 2
+ok(/const CACHE = 'everyday-tools-v(?:[5-9]|\d{2,})'/.test(read('sw.js')), 'service worker cache version is v5 or newer');
+ok(read('sw.js').includes("'assets/regex-worker.js'") && existsSync(join(root, 'assets/regex-worker.js')), 'the regex worker file exists and is in the offline list');
+ok(/new Worker\('\.\.\/\.\.\/assets\/regex-worker\.js'\)/.test(read('tools/cheat-sheets/tool.js')) && !/\bmatchAll\(/.test(read('tools/cheat-sheets/tool.js')), 'the regex tester matches in the worker, not on the page');
+const qty = [];
+for (const t of ready) { const h = read('tools/' + t.slug + '/index.html'); if (/data-qty/.test(h) && !/assets\/num\.js/.test(h)) qty.push(t.slug); }
+ok(qty.length === 0, 'every page with a data-qty box loads assets/num.js (it shows the 1.000 hint)' + (qty.length ? ': ' + qty.join(', ') : ''));
+ok(/id="cv-autosave"[^>]*checked/.test(read('tools/cv-builder/index.html')), 'CV builder has the Save as I type switch, on by default');
+
 console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nAll checks passed');
 process.exit(fails ? 1 : 0);

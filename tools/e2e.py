@@ -85,6 +85,13 @@ TAP_JS = """() => {
 sel_ok = lambda k: not ONLY or k in ONLY
 
 
+def rx(pg, want):
+    """The regex tester answers from a worker, so wait (up to 3 s) for the status to read `want`; returns the status text."""
+    try: pg.wait_for_function("w => document.getElementById('rx-status').textContent === w", arg=want, timeout=3000)
+    except Exception: pass
+    return pg.inner_text('#rx-status')
+
+
 def photo_smoke(g):
     g.set_input_files('#img-file', FX + '/portrait.jpg')
     g.wait_for_function("!document.getElementById('img-go').disabled")
@@ -337,14 +344,14 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} cheats: arrow key moves to the Git tab', pg.get_attribute('#t-git', 'aria-selected') == 'true' and pg.is_visible('#p-git') and pg.url.endswith('#git'), pg.url)
         pg.locator('#p-git .copy-btn').first.click(); check(f'{vp_name} cheats: Git row copies', pg.evaluate('navigator.clipboard.readText()') == 'git init')
         shot(pg, 'cheats', 'git')
-        pg.click('#t-regex'); t = pg.inner_text('#rx-status')
+        pg.click('#t-regex'); t = rx(pg, '2 matches')
         check(f'{vp_name} cheats: regex tester finds 2 dates in the sample', t == '2 matches' and pg.locator('#rx-view mark').count() == 2, t)
-        pg.fill('#rx-pattern', r'(\w+)@(\w+)\.com'); items = pg.locator('#rx-list li').all_inner_texts()
+        pg.fill('#rx-pattern', r'(\w+)@(\w+)\.com'); rx(pg, '1 match'); items = pg.locator('#rx-list li').all_inner_texts()
         check(f'{vp_name} cheats: regex groups listed', len(items) == 1 and 'sales@example.com' in items[0] and 'group 1: "sales"' in items[0] and 'group 2: "example"' in items[0], items)
-        pg.fill('#rx-text', 'ABC abc'); pg.fill('#rx-pattern', 'abc'); n1 = pg.inner_text('#rx-status'); pg.check('#rx-flag-i'); n2 = pg.inner_text('#rx-status')
+        pg.fill('#rx-text', 'ABC abc'); pg.fill('#rx-pattern', 'abc'); n1 = rx(pg, '1 match'); pg.check('#rx-flag-i'); n2 = rx(pg, '2 matches')
         check(f'{vp_name} cheats: ignore-case flag changes 1 match to 2', n1 == '1 match' and n2 == '2 matches', (n1, n2))
         pg.fill('#rx-pattern', '('); check(f'{vp_name} cheats: invalid pattern shows an error, page keeps working', 'Not a valid pattern' in pg.inner_text('#rx-status'))
-        pg.fill('#rx-text', '<b>x</b>'); pg.fill('#rx-pattern', 'x')
+        pg.fill('#rx-text', '<b>x</b>'); pg.fill('#rx-pattern', 'x'); rx(pg, '1 match')
         check(f'{vp_name} cheats: HTML typed in the test text is shown as text, not run', pg.locator('#rx-view b').count() == 0 and '<b>' in pg.inner_text('#rx-view'))
         pg.locator('#p-regex .copy-btn').first.click(); check(f'{vp_name} cheats: regex row copies', pg.evaluate('navigator.clipboard.readText()') == '.')
         shot(pg, 'cheats', 'regex'); audit(pg, 'cheats-regex')
@@ -917,7 +924,7 @@ def run_vp(p, vp_name, vp):
         pg.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + 80); pg.mouse.down(); pg.mouse.move(box['x'] + box['width'] * 0.75, box['y'] + 80, steps=4); pg.mouse.up()
         check(f'{vp_name} audio: dragging the end handle on the waveform changes the end time (4.00 -> about 4.5)', abs(float(pg.input_value('#tr-end')) - 4.5) < 0.2 and float(pg.input_value('#tr-start')) == 1.5, (pg.input_value('#tr-start'), pg.input_value('#tr-end')))
         pg.fill('#tr-start', '5'); pg.fill('#tr-end', '1'); pg.dispatch_event('#tr-end', 'change')
-        check(f'{vp_name} audio: start after end is corrected (end stays after start)', float(pg.input_value('#tr-end')) > float(pg.input_value('#tr-start')), (pg.input_value('#tr-start'), pg.input_value('#tr-end')))
+        check(f'{vp_name} audio: start after end is not changed behind your back; it gets a message and no download', pg.input_value('#tr-start') == '5' and pg.input_value('#tr-end') == '1' and 'start is after the end' in pg.inner_text('#tr-info') and pg.is_disabled('#tr-dl'), (pg.input_value('#tr-start'), pg.input_value('#tr-end'), pg.inner_text('#tr-info')))
         pg.fill('#tr-start', '0'); pg.fill('#tr-end', '6'); pg.click('#tr-play'); pg.wait_for_timeout(300)
         check(f'{vp_name} audio: Play selection starts playing (button becomes Stop playing)', pg.inner_text('#tr-play') == 'Stop playing', pg.inner_text('#tr-play')); pg.click('#tr-play')
         shot(pg, 'audio', 'trim')
@@ -1282,6 +1289,177 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} fix1 service worker cache version is v4 or newer', 'everyday-tools-v4' in sw or 'everyday-tools-v5' in sw)
         check(f'{vp_name} fix1 no script errors on the fix pages', not errs1, errs1[:4])
 
+    # ---------- fix round 2: one test per finding (set ONLY=fix2 to run just these; each fails on commit 0acf735) ----------
+    if sel_ok('fix2'):
+        import time, wave as _wave2
+        errs4 = []
+
+        def fresh2(path):
+            g = ctx.new_page(); g.set_default_timeout(8000); g.on('pageerror', lambda e: errs4.append(path + ': ' + str(e)))
+            g.goto(BASE + path); g.wait_for_selector('#site-header a'); return g
+
+        def T2(name, fn):
+            try:
+                r = fn()
+                check(f'{vp_name} fix2 {name}', r is True or (isinstance(r, tuple) and r[0]), r if not r is True else '')
+            except Exception as e:
+                check(f'{vp_name} fix2 {name}', False, str(e)[:200])
+
+        def hint_of(g, sel):
+            h = g.locator(sel + ' + [data-qty-hint]')
+            return h.inner_text() if h.count() and h.is_visible() else ''
+        HINT = 'Read as 1. Use 1000 for one thousand.'
+
+        # 1. recipe scaler uses the shared number reader
+        def scaler():
+            g = fresh2('tools/cooking-converter/index.html'); g.click('#t-scale'); g.fill('#serv-from', '2'); g.fill('#serv-to', '4')
+            src = ['1,5 dl milk', '0,5 tsp salt', '1.5 cups flour', '1/2 cup sugar', '1 1/2 tsp yeast', '350 F oven', '1. Mix well', '1,000 g water', '1,25 dl cream', '2-3 eggs', '1,5-2 dl oil', 'Pinch of salt']
+            g.fill('#recipe', '\n'.join(src)); got = g.inner_text('#scaled').split('\n')
+            want = ['3 dl milk', '1 tsp salt', '3 cups flour', '1 cup sugar', '3 tsp yeast', '700 F oven', '2. Mix well', '2000 g water', '2,5 dl cream', '4-6 eggs', '3-4 dl oil', 'Pinch of salt']
+            g.close(); return (got == want, got)
+        T2('1 recipe scaler: 1,5 dl -> 3 dl, 0,5 tsp -> 1 tsp, 1.5 cups -> 3 cups; fractions, 350 F and step numbers as before', scaler)
+
+        def scaler_comma_style():
+            g = fresh2('tools/cooking-converter/index.html'); g.click('#t-scale'); g.fill('#serv-from', '2'); g.fill('#serv-to', '3'); g.fill('#recipe', '1,5 dl milk\n0,5 tsp salt\n1.5 cups flour')
+            got = g.inner_text('#scaled').split('\n'); g.close()
+            return (got == ['2,25 dl milk', '0,75 tsp salt', '2 1/4 cups flour'], got)
+        T2('1 recipe scaler: keeps the comma style in the answer (2,25 dl) and the old fraction style for dots', scaler_comma_style)
+
+        # 2. hint for 1.000 in every tool with a money or quantity box
+        def hint_on(path, pre, sel, tab=None):
+            def f():
+                g = fresh2(path)
+                if tab: g.click(tab)
+                for c in pre: c(g)
+                g.fill(sel, '1.000'); a = hint_of(g, sel)
+                g.fill(sel, '1,000'); b = hint_of(g, sel)
+                g.fill(sel, '1.000'); g.fill(sel, '1000'); c2 = hint_of(g, sel)
+                g.fill(sel, '1.000'); shot(g, 'hint-' + path.split('/')[1], 'hint'); g.close()
+                return (a == HINT and b == '' and c2 == '', (a, b, c2))
+            return f
+        T2('2 hint under the box for 1.000: cooking amount', hint_on('tools/cooking-converter/index.html', [], '#amount'))
+        T2('2 hint under the box for 1.000: date tools (days to add)', hint_on('tools/date-calculators/index.html', [], '#a-n', '#t-add'))
+        T2('2 hint under the box for 1.000: photo size target (KB)', hint_on('tools/photo-size-fixer/index.html', [], '#img-kb'))
+        T2('2 hint under the box for 1.000: PDF size target (KB)', hint_on('tools/photo-size-fixer/index.html', [], '#pdf-kb', '#t-pdf'))
+        T2('2 hint under the box for 1.000: GPA credits and earlier credits', lambda: (lambda g: (g.fill('#us-cred-0', '1.000'), g.fill('#us-prev-cr', '1.000'), (hint_of(g, '#us-cred-0') == HINT and hint_of(g, '#us-prev-cr') == HINT, (hint_of(g, '#us-cred-0'), hint_of(g, '#us-prev-cr'))), g.close())[2])(fresh2('tools/gpa-calculator/index.html')))
+        T2('2 no hint on a GPA grade box (4.000 is a grade, not a quantity)', lambda: (lambda g: (g.click('#t-in'), g.fill('#in-cgpa', '4.000'), (g.locator('[data-qty-hint]').count() == 0, g.locator('[data-qty-hint]').count()), g.close())[2])(fresh2('tools/gpa-calculator/index.html')))
+
+        def free_hint():
+            g = fresh2('tools/freelancer-kit/index.html'); g.fill('#it-price-0', '1.000'); g.fill('#it-qty-0', '1.000'); a = (hint_of(g, '#it-price-0'), hint_of(g, '#it-qty-0'))
+            g.click('#t-rate'); g.fill('#r-target', '1.000'); b = hint_of(g, '#r-target'); g.close()
+            return (a == (HINT, HINT) and b == HINT, (a, b))
+        T2('2 hint under the box for 1.000: freelancer price and quantity, hourly-rate income', free_hint)
+        T2('2 hint under the box for 1.000: exam planner hours', hint_on('tools/study-kit/index.html', [], '#ex-hours', '#t-plan'))
+
+        def bill_hint():
+            g = fresh2('tools/bill-splitter/index.html')
+            for n in ['Ana', 'Ben']: g.fill('#sp-name', n); g.click('#sp-addp')
+            g.fill('#e-amt', '1.000'); a = hint_of(g, '#e-amt'); g.fill('#e-amt', '12,50'); b = hint_of(g, '#e-amt'); g.close()
+            return (a == HINT and b == '', (a, b))
+        T2('2 hint under the box for 1.000: bill splitter amount', bill_hint)
+
+        def scale_hint():
+            g = fresh2('tools/cooking-converter/index.html'); g.click('#t-scale'); g.fill('#recipe', '1.000 g water\n2 eggs'); a = g.inner_text('#scale-hint') if g.is_visible('#scale-hint') else ''
+            g.fill('#recipe', '1,000 g water\n2 eggs'); b = g.is_visible('#scale-hint'); g.close()
+            return (a == HINT and not b, (a, b))
+        T2('2 hint under the recipe box when a line starts with 1.000', scale_hint)
+
+        # 3. regex tester: a runaway pattern stops after 1 second and the page stays usable
+        def runaway():
+            g = fresh2('tools/cheat-sheets/index.html'); g.click('#t-regex'); rx(g, '2 matches'); g.set_default_timeout(4000)
+            t0 = time.time(); g.fill('#rx-text', 'a' * 44 + '!'); g.fill('#rx-pattern', '(a+)+$')
+            g.wait_for_function("document.getElementById('rx-status').textContent.includes('too slow')", timeout=2000)
+            took = time.time() - t0
+            msg = g.inner_text('#rx-status')
+            t1 = time.time(); g.evaluate('1 + 1'); resp = time.time() - t1
+            g.fill('#rx-pattern', 'a+'); after = rx(g, '1 match'); shot(g, 'cheats', 'regex-slow')
+            g.fill('#rx-pattern', '(a+)+$'); again = g.wait_for_function("document.getElementById('rx-status').textContent.includes('too slow')", timeout=2500) and True
+            g.close()
+            return (msg == 'This pattern is too slow on this text. Try a simpler pattern.' and took < 2 and resp < 0.5 and after == '1 match' and again, (msg, round(took, 2), round(resp, 3), after))
+        T2('3 regex tester: (a+)+$ on 44 a and ! says "too slow" within 2 seconds, page still works', runaway)
+
+        def worker_file():
+            r = ctx.request.get(BASE + 'assets/regex-worker.js'); sw = ctx.request.get(BASE + 'sw.js').text()
+            return (r.ok and 'matchAll' in r.text() and 'assets/regex-worker.js' in sw and re.search(r"everyday-tools-v([5-9]|\d\d+)'", sw) is not None, (r.status, 'regex-worker' in sw))
+        T2('3 the worker file is ours, listed for offline use, and the cache version is v5 or newer', worker_file)
+
+        # 4. audio trim: bad ranges give a message and no download
+        def trim():
+            g = fresh2('tools/audio-tools/index.html'); g.set_input_files('#tr-file', FX3 + '/tone-6s.wav'); g.wait_for_selector('#tr-stage:not([hidden])')
+            def state(a, b):
+                g.fill('#tr-start', a); g.dispatch_event('#tr-start', 'change'); g.fill('#tr-end', b); return g.inner_text('#tr-info'), g.is_disabled('#tr-dl')  # the change event is what a real Tab key sends
+            out = {}
+            out['after'] = state('500', '10'); shot(g, 'audio', 'trim-warn'); out['back'] = state('5', '1'); out['past'] = state('2', '99999'); out['neg'] = state('-5', '3'); out['tiny'] = state('1', '1.05'); out['same'] = state('2', '2')
+            out['ok'] = state('1', '3'); out['edge'] = state('1', '1.1'); out['full'] = state('0', '6')
+            g.close()
+            bad = lambda k, word: word in out[k][0] and out[k][1]
+            good = lambda k: out[k][0].startswith('Selected') and not out[k][1]
+            return (bad('after', 'start is after the end') and bad('back', 'start is after the end') and bad('past', 'outside the file') and bad('neg', 'outside the file') and bad('tiny', 'shorter than 0.1') and bad('same', 'shorter than 0.1') and good('ok') and good('edge') and good('full'), out)
+        T2('4 audio trim: start after end, outside the file, or shorter than 0.1 s gives a message and a disabled Download', trim)
+
+        def trim_download():
+            g = fresh2('tools/audio-tools/index.html'); g.set_input_files('#tr-file', FX3 + '/tone-6s.wav'); g.wait_for_selector('#tr-stage:not([hidden])')
+            g.fill('#tr-start', '500'); g.fill('#tr-end', '10'); a = g.is_disabled('#tr-dl')
+            g.fill('#tr-start', '1'); g.dispatch_event('#tr-start', 'change'); g.fill('#tr-end', '3'); b = g.is_enabled('#tr-dl')
+            f = download_to(g, '#tr-dl', f'{vp_name}-fix2-trim.wav'); w = _wave2.open(f); dur = w.getnframes() / w.getframerate(); w.close(); g.close()
+            return (a and b and abs(dur - 2) < 0.01, (a, b, dur))
+        T2('4 audio trim: Download is off for a bad range, back on for a good one, and saves the right length', trim_download)
+
+        # 5. Indian digit grouping in the tools
+        def indian():
+            g = fresh2('tools/freelancer-kit/index.html'); g.fill('#it-desc-0', 'Work'); g.fill('#it-qty-0', '1')
+            out = []
+            for v in ['1,00,000', '12,34,567', '1,00,000.50']:
+                g.fill('#it-price-0', v); out.append(g.inner_text('#invoice'))
+            g.close()
+            return ('$100,000.00' in out[0] and '$1,234,567.00' in out[1] and '$100,000.50' in out[2], [o[-40:] for o in out])
+        T2('5 Indian grouping: 1,00,000 / 12,34,567 / 1,00,000.50 are read right in the invoice', indian)
+
+        # 6. too-big numbers show the limit
+        def big_gpa():
+            g = fresh2('tools/gpa-calculator/index.html'); out = []
+            for v in ['1e9', '1000000000', '1001', '1000', 'abc']:
+                g.fill('#us-cred-0', v); out.append(g.inner_text('#us-result'))
+            g.fill('#us-cred-0', '3'); g.fill('#us-prev-cr', '5000'); out.append(g.inner_text('#us-detail'))
+            g.click('#t-de'); g.fill('#de-ects-0', '1e9'); out.append(g.inner_text('#de-result')); g.close()
+            ok = all(o.startswith('Enter a number up to 1,000.') for o in out[:2]) and out[2].startswith('Enter a number up to 1,000.') and 'Credits must' not in out[0] and 'Letters' in out[4] and 'Credits must' not in out[4] and 'above 0' not in out[0]
+            return (ok and out[3].startswith('Term GPA') and out[5].startswith('Enter a number up to 1,000.') and out[6].startswith('Enter a number up to 1,000.'), out)
+        T2('6 GPA credits: 1e9 and 1000000000 say "Enter a number up to 1,000."; letters say letters', big_gpa)
+
+        def big_other():
+            g = fresh2('tools/freelancer-kit/index.html'); g.fill('#it-desc-0', 'x'); g.fill('#it-price-0', '5'); g.fill('#it-qty-0', '10000000'); a = g.inner_text('#i-problem')
+            g.fill('#it-qty-0', '1'); g.fill('#it-price-0', '1e9'); b = g.inner_text('#i-problem'); g.fill('#it-price-0', '5'); g.fill('#i-dval', '5000000000'); c = g.inner_text('#i-problem'); g.close()
+            g = fresh2('tools/bill-splitter/index.html')
+            for n in ['Ana', 'Ben']: g.fill('#sp-name', n); g.click('#sp-addp')
+            g.fill('#e-amt', '1000000000'); g.click('#e-add'); d = g.inner_text('#e-msg'); g.close()
+            return (a.endswith('Enter a number up to 1,000,000.') and 'Enter a number up to 1,000,000,000.' in b and c.endswith('Enter a number up to 1,000,000,000.') and 'Enter a number up to 999,999,999.99.' in d, (a, b, c, d))
+        T2('6 other tools that cap numbers (invoice quantity, price, discount; bill amount) show the limit the same way', big_other)
+
+        # 7. CV builder: Save as I type switch
+        def cv_switch():
+            g = fresh2('tools/cv-builder/index.html'); g.evaluate('localStorage.clear()'); g.reload(); g.wait_for_selector('#cv h3')
+            KEY = "localStorage.getItem('everyday-tools:cv')"
+            on0 = g.is_checked('#cv-autosave')
+            g.fill('#cv-name', 'Ana Reyes'); g.wait_for_function(KEY + " !== null"); saved = 'Ana Reyes' in g.evaluate(KEY)
+            g.uncheck('#cv-autosave'); gone = g.evaluate(KEY) is None           # right away, no waiting
+            g.fill('#cv-name', 'Ana Reyes B'); g.fill('#cv-title', 'Analyst'); g.wait_for_timeout(700); still = g.evaluate(KEY) is None
+            msg = g.inner_text('#cv-store')
+            g.reload(); g.wait_for_selector('#cv h3')
+            remembered = not g.is_checked('#cv-autosave') and g.evaluate(KEY) is None and g.input_value('#cv-name') == ''
+            g.fill('#cv-name', 'Ben'); g.wait_for_timeout(700); still2 = g.evaluate(KEY) is None
+            g.check('#cv-autosave'); g.wait_for_function(KEY + " !== null"); back = 'Ben' in g.evaluate(KEY)
+            g.reload(); g.wait_for_selector('#cv h3'); kept = g.is_checked('#cv-autosave') and g.input_value('#cv-name') == 'Ben'
+            shot(g, 'cv', 'switch'); g.close()
+            return (on0 and saved and gone and still and 'off' in msg and remembered and still2 and back and kept, (on0, saved, gone, still, msg, remembered, still2, back, kept))
+        T2('7 CV builder: Save as I type is on by default; off deletes the saved CV at once, stops saving and is remembered', cv_switch)
+
+        def cv_warning():
+            g = fresh2('tools/cv-builder/index.html'); t = g.inner_text('#save-h + p + p'); lab = g.locator('label[for], label').filter(has_text='Save as I type').count(); g.close()
+            return ('shared computer' in t and lab == 1, (t, lab))
+        T2('7 CV builder: the shared-computer warning sits next to the switch', cv_warning)
+
+        check(f'{vp_name} fix2 no script errors on the fix pages', not errs4, errs4[:4])
+
     foreign = sorted({u for u in requests if not u.startswith(('data:', 'blob:')) and urlparse(u).netloc != HOST})
     check(f'{vp_name}: every request went to {HOST} ({len(requests)} requests)', not foreign, foreign[:5])
     check(f'{vp_name}: no script errors or console errors', not errors, errors[:5])
@@ -1294,7 +1472,7 @@ def run_vp(p, vp_name, vp):
         'qr': lambda g: (g.fill('#link', 'https://offline.test') or True) and g.is_enabled('#dl-png'),
         'dates': lambda g: (g.fill('#b-start', '2026-01-01') or g.fill('#b-end', '2026-01-11') or True) and g.inner_text('#b-result') == '10 days',
         'designer': lambda g: (g.fill('#fg-hex', '#000') or g.fill('#bg-hex', '#fff') or True) and '21:1' in g.inner_text('#ratio'),
-        'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
+        'cheats': lambda g: (g.click('#t-regex') or True) and rx(g, '2 matches') == '2 matches',
         'photo': lambda g: photo_smoke(g),
         'free': lambda g: (g.fill('#it-desc-0', 'x') or g.fill('#it-price-0', '10') or True) and '$10.00' in g.inner_text('#invoice'),
         'diagram': lambda g: (g.wait_for_selector('#stage svg') or True) and 'Take an umbrella' in g.inner_text('#stage'),
