@@ -339,7 +339,7 @@ def run_vp(p, vp_name, vp):
 
         # ---------- cheat sheets ----------
         pg = open_page('cheats', 'tools/cheat-sheets/index.html')
-        check(f'{vp_name} cheats: 5 tabs', pg.locator('[role=tab]').count() == 5)
+        pg.wait_for_function("document.querySelectorAll('[role=tab]').length > 1"); check(f'{vp_name} cheats: 5 tabs', pg.locator('[role=tab]').count() == 5)
         pg.locator('#p-excel .copy-btn').first.click(); check(f'{vp_name} cheats: Excel row copies =SUM(A1:A10)', pg.evaluate('navigator.clipboard.readText()') == '=SUM(A1:A10)')
         check(f'{vp_name} cheats: button says Copied after copy', pg.locator('#p-excel .copy-btn').first.inner_text() == 'Copied')
         pg.fill('#q-excel', 'vlookup'); check(f'{vp_name} cheats: search "vlookup" leaves 1 row', pg.locator('#p-excel li:visible').count() == 1, pg.locator('#p-excel li:visible').count())
@@ -503,7 +503,7 @@ def run_vp(p, vp_name, vp):
     if sel_ok('gpa'):
         pg = open_page('gpa', 'tools/gpa-calculator/index.html')
         T = lambda i: pg.inner_text(i)
-        check(f'{vp_name} gpa: 7 tabs', pg.locator('[role=tab]').count() == 7)
+        pg.wait_for_function("document.querySelectorAll('[role=tab]').length > 1"); check(f'{vp_name} gpa: 7 tabs', pg.locator('[role=tab]').count() == 7)
         check(f'{vp_name} gpa: US A (3 credits) and B+ (4 credits) = 3.60', T('#us-result') == 'Term GPA: 3.60 (7 credits)', T('#us-result'))
         pg.click('#us-add'); pg.select_option('#us-grade-2', 'F'); check(f'{vp_name} gpa: adding an F with 3 credits gives 2.52', T('#us-result').startswith('Term GPA: 2.52 (10 credits)'), T('#us-result'))
         pg.click('[data-row="2"] button'); check(f'{vp_name} gpa: removing the row goes back to 3.60', T('#us-result').startswith('Term GPA: 3.60'), T('#us-result'))
