@@ -48,7 +48,8 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('split', 'tools/bill-splitter/index.html'),
          ('diagram', 'tools/text-to-diagram/index.html'), ('ocr', 'tools/photo-to-text/index.html'),
          ('beaut', 'tools/screenshot-beautifier/index.html'), ('audio', 'tools/audio-tools/index.html'),
-         ('privacy', 'tools/privacy-checker/index.html')]
+         ('privacy', 'tools/privacy-checker/index.html'),
+         ('contact', 'contact/index.html'), ('privacyp', 'privacy/index.html'), ('about', 'about/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800}), ('small', {'width': 360, 'height': 740})]  # VP=small is the 360x740 phone
 THEME = os.environ.get('THEME', 'light')  # light or dark: the browser's own colour setting, so the site's System choice follows it
 VIEWPORTS = [v for v in VIEWPORTS if v[0] in os.environ.get('VP', 'phone,desktop').split(',')]  # VP=desktop runs one size only
@@ -578,7 +579,7 @@ def run_vp(p, vp_name, vp):
         shot(pg, 'free', 'invoice'); audit(pg, 'free')
         # print view and real PDF
         pg.emulate_media(media='print')
-        hid = pg.evaluate("[getComputedStyle(document.getElementById('p-invoice')).display, getComputedStyle(document.getElementById('site-header')).display, getComputedStyle(document.getElementById('invoice-wrap')).display]")
+        hid = pg.evaluate("[getComputedStyle(document.getElementById('p-invoice').parentElement).display, getComputedStyle(document.getElementById('site-header')).display, getComputedStyle(document.getElementById('invoice-wrap')).display]")
         pg.emulate_media(media='null')
         check(f'{vp_name} free: in print view only the invoice shows', hid == ['none', 'none', 'block'], hid)
         f = f'{OUT}/downloads/{vp_name}-invoice.pdf'; pg.pdf(path=f, format='A4', prefer_css_page_size=True)
@@ -1290,7 +1291,7 @@ def run_vp(p, vp_name, vp):
         T('privacy checker: a note says opening the map link sends the location to OpenStreetMap', map_note)
 
         sw = ctx.request.get(BASE + 'sw.js').text()
-        check(f'{vp_name} fix1 service worker cache version is v4 or newer', 'everyday-tools-v4' in sw or 'everyday-tools-v5' in sw or 'everyday-tools-v6' in sw)
+        check(f'{vp_name} fix1 service worker cache version is v4 or newer', 'everyday-tools-v4' in sw or 'everyday-tools-v5' in sw or 'everyday-tools-v6' in sw or 'everyday-tools-v7' in sw)
         check(f'{vp_name} fix1 no script errors on the fix pages', not errs1, errs1[:4])
 
     # ---------- fix round 2: one test per finding (set ONLY=fix2 to run just these; each fails on commit 0acf735) ----------
@@ -1709,6 +1710,166 @@ def run_vp(p, vp_name, vp):
         # (more fix3 tests are added above this line)
         check(f'{vp_name} fix3 no script errors on the fix pages', not errs5, errs5[:4])
 
+    # ---------- redesign (v7): contact pages, theme switch, hub filter, disclosures, ad slots, first screen, layout shift (ONLY=redesign runs just these) ----------
+    if sel_ok('redesign'):
+        errs7 = []
+        TOOL_PATHS = [(k, pth) for k, pth in PAGES if pth.startswith('tools/')]
+        CLS_JS = "window.__cls = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({type: 'layout-shift', buffered: true}); } catch (e) { window.__cls = -1; }"
+
+        def cfg_ctx(enabled, test, email=''):
+            c = ctx.browser.new_context(viewport=vp, color_scheme=THEME, service_workers='block', locale='en-US',
+                                        **({'is_mobile': vp_name != 'desktop'} if BROWSER != 'firefox' else {}), has_touch=(vp_name != 'desktop'))
+            body = ("window.ET_CONFIG={ads:{enabled:%s,test:%s},contact:{email:'%s'},github:'https://github.com/4regab/everyday-tools'};"
+                    "document.documentElement.dataset.ads=window.ET_CONFIG.ads.test?'test':window.ET_CONFIG.ads.enabled?'on':'off';") % ('true' if enabled else 'false', 'true' if test else 'false', email)
+            c.route('**/assets/config.js', lambda r: r.fulfill(body=body, content_type='text/javascript'))
+            c.add_init_script(CLS_JS)
+            c.on('request', lambda r: requests.append(r.url))
+            return c
+
+        def go(c, path):
+            g = c.new_page(); g.on('pageerror', lambda e: errs7.append(path + ': ' + str(e)))
+            g.goto(BASE + path); g.wait_for_selector('#site-header a'); g.wait_for_timeout(700)
+            return g
+
+        # -- contact, privacy, about: one calm page each, no ads, footer links only
+        for key, path in [('contact', 'contact/index.html'), ('privacy', 'privacy/index.html'), ('about', 'about/index.html')]:
+            pg = open_page(key, path + ('?tool=qr-code-maker' if key == 'contact' else ''))
+            check(f'{vp_name} {key}: no ad slot on this page', pg.locator('[data-ad-slot]').count() == 0)
+            check(f'{vp_name} {key}: header has no contact, privacy or about link', not any(w in pg.inner_text('#site-header') for w in ('Contact', 'Privacy', 'About')))
+            check(f'{vp_name} {key}: footer links to About, Contact and Privacy', all(pg.locator('#site-footer a', has_text=w).count() >= 1 for w in ('About', 'Contact', 'Privacy')))
+            check(f'{vp_name} {key}: no form, popup or chat widget', pg.locator('form, dialog, iframe, [role=dialog]').count() == 0)
+            shot(pg, key); audit(pg, key)
+            if key == 'contact':
+                h = {k: pg.get_attribute('#' + k, 'href') for k in ('go-report', 'go-suggest', 'go-business')}
+                from urllib.parse import parse_qs
+                q = {k: parse_qs(urlparse(v).query) for k, v in h.items()}
+                check(f'{vp_name} contact: three cards, one button each', pg.locator('main section.card').count() == 3 and pg.locator('main section.card .btn:visible, main section.card .btn-2:visible').count() == 3, pg.locator('main section.card .btn:visible, main section.card .btn-2:visible').count())
+                check(f'{vp_name} contact: buttons open a new GitHub issue at 4regab/everyday-tools', all(v.startswith('https://github.com/4regab/everyday-tools/issues/new?') for v in h.values()), h)
+                check(f'{vp_name} contact: report has the tool name, the browser name and a plain template', q['go-report']['title'] == ['Problem: Styled QR codes'] and '**Tool:** Styled QR codes' in q['go-report']['body'][0] and re.search(r'\*\*Browser:\*\* (Chrome|Firefox|Safari|Edge) \d+', q['go-report']['body'][0]) and 'What happened?' in q['go-report']['body'][0] and 'What did you expect?' in q['go-report']['body'][0], q['go-report'])
+                check(f'{vp_name} contact: suggest and business templates', 'Tool idea' in q['go-suggest']['title'][0] and q['go-business']['title'] == ['Business'], (q['go-suggest']['title'], q['go-business']['title']))
+                check(f'{vp_name} contact: Business card says to write through a GitHub issue titled Business', 'GitHub issue titled Business' in pg.inner_text('#business'))
+                check(f'{vp_name} contact: no email address and no Send an email button while contact.email is empty', pg.is_hidden('#go-email') and 'mailto:' not in pg.content())
+                bad = open_page('contact', 'contact/index.html?tool=<script>alert(1)</script>')
+                check(f'{vp_name} contact: a tool name that is not in our list is ignored', bad.inner_text('#report-tool') == '' and 'script' not in (bad.get_attribute('#go-report', 'href') or ''))
+                bad.close()
+            if key == 'privacy':
+                t = pg.inner_text('main')
+                check(f'{vp_name} privacy: says files stay on the device, no accounts, no analytics, no ads now, and the ads-later line', all(w in t for w in ('never leave your device', 'no accounts', 'no analytics', 'no ads right now', 'If ads are added later')) or all(w.lower() in t.lower() for w in ('never leave your device', 'no accounts', 'no analytics', 'no ads right now', 'If ads are added later')))
+                check(f'{vp_name} privacy: lists what is stored and how to delete it', all(w in t for w in ('theme', 'CV', 'flashcard', 'Delete my saved data', 'GitHub Pages')))
+            if key == 'about':
+                t = pg.inner_text('main'); check(f'{vp_name} about: who builds it and the do-not-trust note', 'Gab and a team of helpers' in t and 'Photo sizes' in t and 'Grade rules' in t and 'Tax-like numbers' in t.replace('tax-like', 'Tax-like'))
+            pg.close()
+        c = cfg_ctx(False, False, 'hello@example.test'); pg = go(c, 'contact/index.html')
+        check(f'{vp_name} contact: with contact.email filled, a Send an email button shows and the address is not in the page text', pg.is_visible('#go-email') and 'hello@example.test' not in pg.content() and 'mailto:' not in pg.content())
+        pg.close(); c.close()
+
+        # -- theme switch: Light, Dark, System, remembered (theme only)
+        pg = open_page('hub', '')
+        check(f'{vp_name} theme: a three-way switch (Light, Dark, System) is in the header', pg.locator('#site-header [role=radio]').count() == 3 and pg.get_attribute('#theme-switch', 'aria-label') == 'Theme')
+        check(f'{vp_name} theme: System follows the device ({THEME})', pg.evaluate('document.documentElement.dataset.theme') == THEME and pg.evaluate("document.querySelector('#theme-switch [aria-checked=true]').getAttribute('value')") == 'system')
+        other = 'light' if THEME == 'dark' else 'dark'
+        pg.click(f'#theme-switch [value={other}]')
+        check(f'{vp_name} theme: choosing {other} switches the page', pg.evaluate('document.documentElement.dataset.theme') == other)
+        bg = pg.evaluate("getComputedStyle(document.body).backgroundColor")
+        check(f'{vp_name} theme: the {other} page background is {"dark" if other == "dark" else "light"}', (sum(map(int, re.findall(r'\d+', bg)[:3])) < 150) == (other == 'dark'), bg)
+        check(f'{vp_name} theme: the choice is remembered, and it is the only thing stored', pg.evaluate("[localStorage.getItem('et-theme'), localStorage.length]") == [other, 1], pg.evaluate("[localStorage.getItem('et-theme'), localStorage.length]"))
+        pg.goto(BASE + 'tools/qr-code-maker/index.html'); pg.wait_for_selector('#site-header a')
+        check(f'{vp_name} theme: the choice carries to a tool page', pg.evaluate('document.documentElement.dataset.theme') == other)
+        pg.focus(f'#theme-switch [value={other}]'); pg.keyboard.press('ArrowRight' if other == 'light' else 'ArrowLeft')
+        check(f'{vp_name} theme: arrow keys move through the switch', pg.evaluate("document.querySelector('#theme-switch [aria-checked=true]').getAttribute('value')") != other)
+        pg.click('#theme-switch [value=system]')
+        check(f'{vp_name} theme: System removes the saved choice and follows the device again', pg.evaluate("[localStorage.getItem('et-theme'), document.documentElement.dataset.theme]") == [None, THEME])
+        pg.click('#theme-switch [value=light]'); pg.click('#theme-switch [value=dark]')
+        check(f'{vp_name} theme: Light then Dark', pg.evaluate('document.documentElement.dataset.theme') == 'dark')
+        shot(pg, 'qr', 'forced-dark')
+        pg.evaluate("localStorage.removeItem('et-theme')"); pg.close()
+
+        # -- hub: / key, search as you type, category chips
+        pg = open_page('hub', '')
+        pg.keyboard.press('/')
+        check(f'{vp_name} hub: pressing / focuses the search box', pg.evaluate('document.activeElement.id') == 'search')
+        pg.keyboard.type('/'); check(f'{vp_name} hub: typing / inside the box types a slash', pg.input_value('#search') == '/'); pg.fill('#search', '')
+        check(f'{vp_name} hub: six category chips and All', pg.locator('#chips [role=radio]').count() == 7 and [t.strip() for t in pg.locator('#chips [role=radio]').all_inner_texts()] == ['All', 'Everyday', 'Photos and files', 'Money and work', 'Study', 'Developer and design', 'Privacy'])
+        for chip, n in [('Everyday', 4), ('Photos and files', 4), ('Money and work', 3), ('Study', 2), ('Developer and design', 3), ('Privacy', 1), ('All', 17)]:
+            pg.click(f'#chips [role=radio]:has-text("{chip}")')
+            check(f'{vp_name} hub: chip {chip} shows {n} tools', pg.locator('#list li:visible').count() == n, pg.locator('#list li:visible').count())
+        pg.click('#chips [role=radio]:has-text("Everyday")'); pg.fill('#search', 'qr')
+        check(f'{vp_name} hub: category and search work together', pg.locator('#list li:visible').count() == 1 and 'Showing 1 of 17' in pg.inner_text('#count'))
+        pg.fill('#search', ''); pg.click('#chips [role=radio]:has-text("All")')
+        pg.focus('#chips [aria-checked=true]'); pg.keyboard.press('ArrowRight')
+        check(f'{vp_name} hub: arrow keys move through the chips and filter', pg.locator('#list li:visible').count() == 4, pg.locator('#list li:visible').count())
+        check(f'{vp_name} hub: each card has an icon, a name and one line', pg.locator('#list li svg').count() == 17 and all(len(t.split('\n')) >= 2 for t in pg.locator('#list li:visible a').all_inner_texts()))
+        check(f'{vp_name} hub: no Coming soon cards', pg.get_by_text('Coming soon').count() == 0)
+        pg.close()
+        pg = open_page('hub', '#search'); check(f'{vp_name} hub: the header Search link (#search) focuses the box', pg.evaluate('document.activeElement.id') == 'search'); pg.close()
+
+        # -- disclosure (UI SDK collapsible): How it works and Limits start closed
+        pg = open_page('cooking', 'tools/cooking-converter/index.html')
+        st = lambda i: pg.get_attribute(f'#{i} button', 'aria-expanded')
+        check(f'{vp_name} disclosure: How it works and Limits start closed', st('how') == 'false' and st('limits') == 'false' and pg.is_hidden('#how ~ ui-collapsible-panel, ui-collapsible:has(#how) ui-collapsible-panel'))
+        pg.click('#how button'); check(f'{vp_name} disclosure: clicking How it works opens it', st('how') == 'true' and 'milliliters' in pg.inner_text('main'))
+        pg.focus('#limits button'); pg.keyboard.press('Enter'); check(f'{vp_name} disclosure: Enter opens Limits', st('limits') == 'true' and 'estimates' in pg.inner_text('main'))
+        pg.keyboard.press('Space'); check(f'{vp_name} disclosure: Space closes it again', st('limits') == 'false')
+        pg.close()
+
+        # -- every tool page: first screen shows the tool; tabs by keyboard; Report link in the footer only
+        for key, path in TOOL_PATHS:
+            pg = open_page(key, path)
+            top = pg.evaluate("""() => { const c = [...document.querySelectorAll('main ui-tabs-list button, main input:not([type=hidden]), main select, main textarea, main button')].filter((e) => !e.closest('.about-tool, [hidden], noscript') && e.getBoundingClientRect().width > 0)[0];
+                return c ? [Math.round(c.getBoundingClientRect().top), window.innerHeight] : null; }""")
+            check(f'{vp_name} {key}: the tool is on the first screen (first control at {top[0] if top else "?"} px of {top[1] if top else "?"})', bool(top) and top[0] < top[1] - 100, top)
+            fl = pg.locator('#site-footer a', has_text='Report a problem with this tool')
+            check(f'{vp_name} {key}: Report a problem link is in the footer and carries the tool', fl.count() == 1 and ('tool=' + path.split('/')[1]) in fl.get_attribute('href'))
+            check(f'{vp_name} {key}: Limits section exists and starts closed', pg.get_attribute('#limits button', 'aria-expanded') == 'false' and pg.get_attribute('#how button', 'aria-expanded') == 'false')
+            check(f'{vp_name} {key}: no ad slot is shown while ads are off', pg.evaluate("[...document.querySelectorAll('[data-ad-slot]')].every((e) => getComputedStyle(e).display === 'none')") and pg.evaluate('document.documentElement.dataset.ads') == 'off')
+            tabs = pg.locator('[role=tab]')
+            if tabs.count() > 1:
+                tabs.first.focus(); pg.keyboard.press('ArrowRight')
+                check(f'{vp_name} {key}: arrow key moves to the next tab and shows its panel', pg.evaluate("document.activeElement.getAttribute('aria-selected')") == 'true' and pg.evaluate("document.activeElement.getAttribute('aria-controls')") is not None and pg.is_visible('#' + pg.evaluate("document.activeElement.getAttribute('aria-controls')")))
+                pg.keyboard.press('End'); pg.keyboard.press('Home')
+                check(f'{vp_name} {key}: Home and End jump to the first and last tab', pg.evaluate("document.activeElement.id") == tabs.first.get_attribute('id'))
+            pg.close()
+
+        # -- ad slots: off by default; test and on modes; layout shift; print
+        heavy = [('hub', ''), ('cooking', 'tools/cooking-converter/index.html'), ('photo', 'tools/photo-size-fixer/index.html'), ('diagram', 'tools/text-to-diagram/index.html'), ('ocr', 'tools/photo-to-text/index.html'), ('audio', 'tools/audio-tools/index.html'), ('privacy', 'tools/privacy-checker/index.html')]
+        c = cfg_ctx(False, False)
+        for key, path in heavy:
+            g = go(c, path); cls = g.evaluate('window.__cls')
+            check(f'{vp_name} ads off {key}: layout shift {cls:.4f} is under 0.01', 0 <= cls < 0.01, cls)
+            g.close()
+        c.close()
+        for mode, (en, te) in {'test': (False, True), 'on': (True, False)}.items():
+            c = cfg_ctx(en, te)
+            for key, path in [('hub', '')] + TOOL_PATHS:
+                g = go(c, path)
+                info = g.evaluate("""() => { const s = [...document.querySelectorAll('[data-ad-slot]')]; if (s.length !== 1) return {n: s.length};
+                    const a = s[0], r = a.getBoundingClientRect(), cs = getComputedStyle(a), how = document.getElementById('how');
+                    const ctrls = [...document.querySelectorAll('main input, main select, main textarea, main button')].filter((e) => !e.closest('.about-tool') && !a.contains(e));
+                    return {n: 1, kind: a.dataset.adSlot, w: Math.round(r.width), h: Math.round(r.height), label: getComputedStyle(a, '::before').content, dashed: getComputedStyle(a.firstElementChild).borderStyle,
+                      pos: cs.position, inTabs: !!a.closest('ui-tabs, [role=tabpanel], dialog'), beforeHow: how ? !!(a.compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING) : null,
+                      afterControls: ctrls.every((e) => !!(e.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)), empty: a.textContent.trim() === '' && a.firstElementChild.children.length === 0, wide: window.innerWidth }; }""")
+                want_label = '"Ad space (test)"' if mode == 'test' else '"Advertisement"'
+                if key == 'hub':
+                    wh = (728, 110) if info.get('wide', 0) >= 768 else (320, 120)
+                    ok = info['n'] == 1 and info['kind'] == 'banner' and (info['w'], info['h']) == wh and info['label'] == want_label and info['pos'] == 'static' and (info['dashed'] == 'dashed') == (mode == 'test')
+                    check(f'{vp_name} ads {mode} hub: banner {wh[0]}x{wh[1] - 20} plus label, {mode} look, not sticky', ok, info)
+                    top = g.evaluate("document.querySelector('[data-ad-slot]').getBoundingClientRect().top - document.getElementById('site-header').getBoundingClientRect().bottom")
+                    check(f'{vp_name} ads {mode} hub: banner sits right under the header, above the hero line', 0 <= top < 60 and g.evaluate("document.querySelector('[data-ad-slot]').compareDocumentPosition(document.querySelector('h1')) & 4") > 0, top)
+                else:
+                    ok = info['n'] == 1 and info['kind'] == 'rectangle' and (info['w'], info['h']) == (300, 270) and info['label'] == want_label and info['pos'] == 'static' and not info['inTabs'] and info['beforeHow'] and info['afterControls'] and (info['dashed'] == 'dashed') == (mode == 'test') and info['empty']
+                    check(f'{vp_name} ads {mode} {key}: one 300x250 box after the tool and its result, before How it works, not in tabs, not sticky, empty', ok, info)
+                if key in [k for k, _ in heavy]:
+                    cls = g.evaluate('window.__cls'); check(f'{vp_name} ads {mode} {key}: layout shift {cls:.4f} is under 0.01', 0 <= cls < 0.01, cls)
+                if mode == 'test':
+                    g.emulate_media(media='print')
+                    check(f'{vp_name} ads {mode} {key}: the ad box is hidden when printing', g.evaluate("getComputedStyle(document.querySelector('[data-ad-slot]')).display") == 'none')
+                    g.emulate_media(media='null')
+                g.close()
+            for path in ('contact/index.html', 'privacy/index.html', 'about/index.html', 'licenses/index.html'):
+                g = go(c, path); check(f'{vp_name} ads {mode} {path.split("/")[0]}: never an ad slot', g.locator('[data-ad-slot]').count() == 0); g.close()
+            c.close()
+        check(f'{vp_name} redesign: no script errors', not errs7, errs7[:4])
+
     foreign = sorted({u for u in requests if not u.startswith(('data:', 'blob:')) and urlparse(u).netloc != HOST})
     check(f'{vp_name}: every request went to {HOST} ({len(requests)} requests)', not foreign, foreign[:5])
     check(f'{vp_name}: no script errors or console errors', not errors, errors[:5])
@@ -1717,6 +1878,9 @@ def run_vp(p, vp_name, vp):
     smoke = {
         'hub': lambda g: g.locator('#list li').count() == 17,
         'licenses': lambda g: g.locator('h1').inner_text() == 'Third-party licenses',
+        'contact': lambda g: g.locator('h1').inner_text() == 'Contact' and g.locator('main .btn').count() == 3,
+        'privacyp': lambda g: g.locator('h1').inner_text() == 'Privacy',
+        'about': lambda g: g.locator('h1').inner_text() == 'About',
         'cooking': lambda g: (g.fill('#amount', '2') or True) and '240' in g.inner_text('#units-result'),
         'qr': lambda g: (g.fill('#link', 'https://offline.test') or True) and g.is_enabled('#dl-png'),
         'dates': lambda g: (g.fill('#b-start', '2026-01-01') or g.fill('#b-end', '2026-01-11') or True) and g.inner_text('#b-result') == '10 days',

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact: report a problem, suggest a tool, business</title>
+  <meta name="description" content="Report a problem with a tool, suggest a new tool, or get in touch about business and sponsors. Messages go through a GitHub issue. We never ask for personal details.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <script src="../assets/config.js"></script>
+  <script src="../assets/theme.js"></script>
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body data-root="../" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Contact</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Pick what fits. Each button opens a new GitHub issue with a short template filled in. Nothing is sent by this site. GitHub issues are public, so please do not write private details in them.</p>
+
+    <div class="mt-8 grid gap-4 md:grid-cols-3">
+      <section class="card flex flex-col" id="report" aria-labelledby="report-h">
+        <h2 id="report-h" class="text-lg font-semibold">Report a problem</h2>
+        <p class="mt-2 flex-1 text-stone-700">Something broke, looks wrong or gives a wrong answer. <span id="report-tool"></span></p>
+        <p class="mt-4"><a id="go-report" class="btn" href="https://github.com/4regab/everyday-tools/issues/new" target="_blank" rel="noopener noreferrer">Report a problem<span class="sr-only"> (opens GitHub in a new tab)</span></a></p>
+      </section>
+      <section class="card flex flex-col" id="suggest" aria-labelledby="suggest-h">
+        <h2 id="suggest-h" class="text-lg font-semibold">Suggest a tool</h2>
+        <p class="mt-2 flex-1 text-stone-700">Is there a small job you do often that a free tool could do? Tell us what you would type in and what you want back.</p>
+        <p class="mt-4"><a id="go-suggest" class="btn" href="https://github.com/4regab/everyday-tools/issues/new" target="_blank" rel="noopener noreferrer">Suggest a tool<span class="sr-only"> (opens GitHub in a new tab)</span></a></p>
+      </section>
+      <section class="card flex flex-col" id="business" aria-labelledby="business-h">
+        <h2 id="business-h" class="text-lg font-semibold">Business and sponsors</h2>
+        <p class="mt-2 flex-1 text-stone-700">Write to us through a GitHub issue titled Business. Our email address is not public yet.</p>
+        <p class="mt-4 flex flex-wrap gap-2">
+          <a id="go-business" class="btn" href="https://github.com/4regab/everyday-tools/issues/new" target="_blank" rel="noopener noreferrer">Open an issue<span class="sr-only"> (opens GitHub in a new tab)</span></a>
+          <button type="button" id="go-email" class="btn-2" hidden>Send an email</button>
+        </p>
+      </section>
+    </div>
+
+    <p class="hint mt-6">The report and suggestion templates add the tool name and your browser name (for example Chrome 143), so we can repeat the problem. You see everything before you send it, and you can delete any line. You need a free GitHub account to post an issue.</p>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../assets/icons.js" defer></script>
+  <script src="../assets/site.js" defer></script>
+  <script src="../assets/contact.js" defer></script>
+  <script type="module" src="../assets/ui.js"></script>
+</body>
+</html>

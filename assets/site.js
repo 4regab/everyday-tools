@@ -132,7 +132,7 @@
         ET.el('a', { href: root + 'index.html', class: 'brand' }, logo, brandName),
         ET.el('nav', { class: 'nav', 'aria-label': 'Main' },
           ET.el('a', { href: root + 'index.html#search', class: 'navlink' }, ET.icon('search'), ET.el('span', { class: 'sr-only sm:not-sr-only', text: 'Search' })),
-          ET.el('a', { href: root + 'index.html#tools', class: 'navlink' }, ET.icon('grid', 'sm:hidden'), ET.el('span', { class: 'sr-only sm:not-sr-only', text: 'All tools' })),
+          ET.el('a', { href: root + 'index.html#tools', class: 'navlink hidden sm:inline-flex', text: 'All tools' }),
           sw)));
   }
 
@@ -140,7 +140,7 @@
   if (footer) {
     footer.className = 'site-footer';
     const slug = document.body.dataset.tool;
-    const link = (href, text) => ET.el('a', { href: root + href, class: 'inline-flex min-h-11 items-center underline', text });
+    const link = (href, text) => ET.el('a', { href: root + href, class: 'inline-flex min-h-11 min-w-11 items-center underline', text });
     footer.append(
       ET.el('div', { class: 'mx-auto max-w-5xl space-y-3 px-4 py-8 text-sm text-stone-700' },
         ET.el('p', { class: 'text-base font-semibold text-stone-900', text: 'Your files and text never leave your device.' }),
@@ -149,6 +149,10 @@
           link('about/index.html', 'About'), link('contact/index.html', 'Contact'), link('privacy/index.html', 'Privacy'), link('licenses/index.html', 'Third-party licenses'),
           slug ? link('contact/index.html?tool=' + encodeURIComponent(slug) + '#report', 'Report a problem with this tool') : '')));
   }
+
+  // Ads are off by default. Only when switched on in assets/config.js (and not in test mode) is the ad file loaded. See ADS.md.
+  const adCfg = (window.ET_CONFIG && window.ET_CONFIG.ads) || {};
+  if (adCfg.enabled && !adCfg.test && document.querySelector('[data-ad-slot]')) document.head.append(ET.el('script', { src: root + 'assets/ads.js', defer: '' }));
 
   ET.ready = fetch(root + 'tools.json')
     .then((r) => r.json())

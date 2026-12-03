@@ -61,7 +61,7 @@ for (const p of files) {
   const rel = relative(root, p), s = readFileSync(p, 'utf8');
   if (rel.startsWith('tools/check.') || rel === 'tools/e2e.py') continue;
   if (rel.endsWith('.html')) {
-    for (const m of s.matchAll(/\b(?:src|href|action|poster|srcset|data)\s*=\s*["']\s*(?:https?:)?\/\//gi)) bad.push(rel + ': ' + m[0]);
+    for (const m of s.matchAll(/\b(?:src|href|action|poster|srcset|data)\s*=\s*["']\s*(?!https:\/\/github\.com\/4regab\/everyday-tools)(?:https?:)?\/\//gi)) bad.push(rel + ': ' + m[0]); // links to our own GitHub project are clicks, never loaded
     for (const m of s.matchAll(/url\(\s*["']?\s*(?:https?:)?\/\//gi)) bad.push(rel + ': ' + m[0]);
   }
   if (rel.endsWith('.css')) for (const m of s.matchAll(/(?:url\(|@import)\s*["']?\s*(?:https?:)?\/\//gi)) bad.push(rel + ': ' + m[0]);
