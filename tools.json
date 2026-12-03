@@ -21,6 +21,6 @@
     { "n": 14, "slug": "photo-to-text", "title": "Photo to text", "blurb": "Read text from a picture, on your own device.", "keywords": "ocr text image scan", "status": "ready" },
     { "n": 15, "slug": "screenshot-beautifier", "title": "Screenshot beautifier", "blurb": "Put a screenshot on a clean background with a frame and shadow.", "keywords": "screenshot mockup background frame", "status": "ready" },
     { "n": 16, "slug": "audio-tools", "title": "Audio tools", "blurb": "Trim audio, pull audio from video, and record your voice.", "keywords": "audio trim record voice wav extract", "status": "ready" },
-    { "n": 17, "slug": "privacy-checker", "title": "Privacy checker", "blurb": "See and remove hidden photo details, and test a password offline.", "keywords": "privacy exif metadata password strength", "status": "soon" }
+    { "n": 17, "slug": "privacy-checker", "title": "Privacy checker", "blurb": "See and remove hidden photo details, and test a password offline.", "keywords": "privacy exif metadata password strength", "status": "ready" }
   ]
 }
