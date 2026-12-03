@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://4regab.github.io/everyday-tools/</loc></url>
+  <url><loc>https://4regab.github.io/everyday-tools/about/</loc></url>
+  <url><loc>https://4regab.github.io/everyday-tools/contact/</loc></url>
+  <url><loc>https://4regab.github.io/everyday-tools/privacy/</loc></url>
   <url><loc>https://4regab.github.io/everyday-tools/licenses/</loc></url>
   <url><loc>https://4regab.github.io/everyday-tools/tools/cooking-converter/</loc></url>
   <url><loc>https://4regab.github.io/everyday-tools/tools/qr-code-maker/</loc></url>

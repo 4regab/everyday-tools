@@ -6,6 +6,8 @@
   <title>Trip and roommate bill splitter: who owes whom, shareable link</title>
   <meta name="description" content="Split shared costs for a trip or a flat. Add people and expenses, split equally or by custom amounts, and see the fewest payments to settle up. Share the result with a link.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
   <style>
     @media print {
@@ -14,12 +16,12 @@
     }
   </style>
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="bill-splitter" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Trip and roommate bill splitter</h1>
-    <p class="mt-2 text-stone-700">Add the people and what each person paid. The page shows who pays whom with the fewest payments. The whole split lives in the link, so you can share it.</p>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Trip and roommate bill splitter</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Add the people and what each person paid. The page shows who pays whom with the fewest payments. The whole split lives in the link, so you can share it.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
     <section class="card mt-6" aria-labelledby="share-h">
@@ -79,14 +81,28 @@
       <p class="hint mt-2">A positive balance means the person is owed money. A negative balance means the person owes money.</p>
     </section>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">Every amount is counted in cents, so nothing is lost to rounding. When a bill cannot be split evenly, the extra cents go to the first people in the list. A person's balance is what they paid minus their share of every expense. The page then finds the smallest number of payments that settles everyone, and tries every way of grouping people for up to 12 people with a balance. The whole split is saved in the web address after the # sign (as text packed with base64), so the link opens the same split. Nothing is sent to a server. Names and amounts stay in the link only, so anyone who has the link can read it.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Every amount is counted in cents, so nothing is lost to rounding. When a bill cannot be split evenly, the extra cents go to the first people in the list. A person's balance is what they paid minus their share of every expense. The page then finds the smallest number of payments that settles everyone, and tries every way of grouping people for up to 12 people with a balance. The whole split is saved in the web address after the # sign (as text packed with base64), so the link opens the same split. Nothing is sent to a server. Names and amounts stay in the link only, so anyone who has the link can read it.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Amounts are counted in cents, and extra cents go to the first people in the list. The search for the fewest payments tries every grouping for up to 12 people with a balance. The whole split lives in the link, so anyone who has the link can read the names and amounts.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

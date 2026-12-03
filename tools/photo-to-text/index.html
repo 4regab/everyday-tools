@@ -6,14 +6,16 @@
   <title>Photo to text: read the text in a picture (OCR) on your device</title>
   <meta name="description" content="Pick or paste a picture and get the English text in it. Copy it or save it as a .txt file. The reading happens in your browser, so the picture never leaves your device.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="photo-to-text" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Photo to text</h1>
-    <p class="mt-2 text-stone-700">Pick a picture, or paste one, and get the English text in it. Your picture stays on your device.</p>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Photo to text</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Pick a picture, or paste one, and get the English text in it. Your picture stays on your device.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
     <p class="mt-4 rounded-lg border border-stone-400 bg-stone-50 p-3 text-sm text-stone-800">Reading text from a phone photo can be wrong. It works best on straight, sharp, high-contrast text, such as a screenshot or a scanned page. Always check the result.</p>
@@ -44,14 +46,28 @@
       </div>
     </section>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">The page uses an open-source reading program called Tesseract. The program and its English word data are stored on this site, so the first reading takes a few seconds to start (about 7 MB, then your browser keeps it). Your picture is read on your device and is never sent anywhere. Big pictures are made smaller first so a phone does not run out of memory. Only English is supported. Handwriting, curved pages, glare and tiny text give poor results.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>The page uses an open-source reading program called Tesseract. The program and its English word data are stored on this site, so the first reading takes a few seconds to start (about 7 MB, then your browser keeps it). Your picture is read on your device and is never sent anywhere. Big pictures are made smaller first so a phone does not run out of memory. Only English is supported. Handwriting, curved pages, glare and tiny text give poor results.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>English only. Handwriting, curved pages, glare and tiny text give poor results, and phone photos can be wrong. Always check the result. The first reading downloads about 7 MB, which your browser then keeps.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
   <script src="../../vendor/tesseract/tesseract.min.js" defer></script>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

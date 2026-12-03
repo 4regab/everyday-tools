@@ -9,9 +9,9 @@
 
   // Tabs and panels
   for (const [i, k] of ids.entries()) {
-    $('tablist').append(el('button', { class: 'tab', role: 'tab', id: 't-' + k, 'aria-controls': 'p-' + k, 'aria-selected': i === 0 ? 'true' : 'false', tabindex: i === 0 ? '0' : '-1', text: sheets[k].name }));
+    $('tablist').append(el('ui-tabs-tab', { value: k }, el('button', { type: 'button', class: 'tab', id: 't-' + k, text: sheets[k].name })));
     const s = sheets[k];
-    const panel = el('section', { class: 'card rounded-tl-none', id: 'p-' + k, role: 'tabpanel', 'aria-labelledby': 't-' + k });
+    const panel = el('ui-tabs-panel', { class: 'card', id: 'p-' + k, value: k });
     if (i > 0) panel.hidden = true;
     panel.append(el('p', { class: 'hint', text: s.note }));
     if (s.tester) panel.append(tester());
@@ -63,7 +63,7 @@
       el('div', { class: 'mt-2 flex flex-wrap gap-x-5' }, flagBox('i', 'Ignore case (i)'), flagBox('m', 'Line by line (m)'), flagBox('s', 'Dot matches new line (s)')),
       el('div', { class: 'mt-2' }, el('label', { class: 'label', for: 'rx-text', text: 'Test text' }), el('textarea', { class: 'field font-mono', id: 'rx-text', rows: '4' })),
       el('p', { class: 'result mt-3', id: 'rx-status', role: 'status' }),
-      el('div', { class: 'mt-3 whitespace-pre-wrap break-words rounded-lg border border-stone-300 bg-white p-3 font-mono text-base', id: 'rx-view', 'aria-label': 'Text with matches marked' }),
+      el('div', { class: 'mt-3 whitespace-pre-wrap break-words rounded-lg border border-stone-300 bg-surface p-3 font-mono text-base', id: 'rx-view', 'aria-label': 'Text with matches marked' }),
       el('ol', { class: 'mt-3 list-decimal space-y-1 pl-6 text-base', id: 'rx-list' }));
     // Wait until it is in the page, then wire it.
     setTimeout(() => {

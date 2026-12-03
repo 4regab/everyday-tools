@@ -141,7 +141,7 @@
     let ti = 0;
     for (let d = 0; d < days; d++) {
       const li = document.createElement('li');
-      li.className = 'rounded-lg border border-stone-300 bg-white p-3';
+      li.className = 'rounded-lg border border-stone-300 bg-surface p-3';
       const day = document.createElement('strong'); day.textContent = dlabel(s + d * DAY);
       li.append(day, document.createTextNode(': '));
       const parts = [];

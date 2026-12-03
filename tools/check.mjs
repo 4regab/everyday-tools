@@ -11,7 +11,7 @@ const base = data.site.baseUrl;
 const ready = data.tools.filter((t) => t.status === 'ready');
 
 if (process.argv.includes('--write')) {
-  const urls = [base, base + 'licenses/', ...ready.map((t) => base + 'tools/' + t.slug + '/')];
+  const urls = [base, base + 'about/', base + 'contact/', base + 'privacy/', base + 'licenses/', ...ready.map((t) => base + 'tools/' + t.slug + '/')];
   writeFileSync(join(root, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.map((u) => '  <url><loc>' + u + '</loc></url>').join('\n') + '\n</urlset>\n');
   writeFileSync(join(root, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: ' + base + 'sitemap.xml\n');
 }
@@ -35,10 +35,10 @@ for (const t of data.tools) {
   const html = read(f);
   ok(/<title>[^<]{5,}<\/title>/.test(html), '#' + t.n + ' ' + t.slug + ': has a title');
   ok(/<meta name="description" content="[^"]{30,}"/.test(html), '#' + t.n + ' ' + t.slug + ': has a meta description');
-  ok(/<h2[^>]*>How it works<\/h2>/.test(html), '#' + t.n + ' ' + t.slug + ': has a How it works section');
+  ok(/<h2[^>]*>[^]*?How it works[^]*?<\/h2>/.test(html), '#' + t.n + ' ' + t.slug + ': has a How it works section');
   ok(sitemap.includes('<loc>' + base + 'tools/' + t.slug + '/</loc>'), '#' + t.n + ' ' + t.slug + ': is in sitemap.xml');
 }
-ok(sitemap.includes('<loc>' + base + '</loc>') && sitemap.includes('<loc>' + base + 'licenses/</loc>'), 'sitemap.xml lists the home and licenses pages');
+ok(['', 'licenses/', 'about/', 'contact/', 'privacy/'].every((u) => sitemap.includes('<loc>' + base + u + '</loc>')), 'sitemap.xml lists the home, about, contact, privacy and licenses pages');
 ok(existsSync(join(root, '.nojekyll')), '.nojekyll exists');
 ok(!!data.site.name, 'site name is set once, in tools.json');
 
@@ -69,6 +69,7 @@ for (const p of files) {
     for (const m of s.matchAll(/(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s'"`)]*/gi)) {
       if (m[0].startsWith(NS) || m[0].startsWith('//www.w3.org/2000/svg') || /^\/\/\s/.test(m[0])) continue;
       // text inside comments or prose such as "e.g. example.com" is not a request; flag only absolute URLs
+      if (m[0].startsWith('https://github.com/4regab/everyday-tools')) continue; // the link the Contact page opens when a person clicks it; the page itself never requests it
       if (/^https?:\/\//i.test(m[0])) bad.push(rel + ': ' + m[0]);
     }
   }
@@ -144,5 +145,33 @@ ok(/could not read this ' \+ kind \+ ' file/.test(read('tools/audio-tools/tool.j
 ok(!/mermaid\.min\.js/.test(read('tools/text-to-diagram/index.html')) && /Loading the diagram tool\.\.\./.test(read('tools/text-to-diagram/index.html')) && /vendor\/mermaid\/mermaid\.min\.js/.test(read('tools/text-to-diagram/tool.js')), 'Mermaid is loaded by tool.js on first use, not by the page, and the page says it is loading');
 ok(/pm-sound-note/.test(read('tools/study-kit/index.html')) && /r\.catch\(noSound\)/.test(read('tools/study-kit/tool.js')), 'Pomodoro: no audio device gives a quiet note and no unhandled error');
 ok(/input\[type=date\]:focus/.test(read('assets/input.css')) && /input\[type=date\]:focus/.test(read('assets/styles.css')), 'date and time boxes have a focus outline rule');
+
+// 9. Redesign (v7): design system, UI SDK, ad slots (off), contact pages
+const CATS = ['Everyday', 'Photos and files', 'Money and work', 'Study', 'Developer and design', 'Privacy'];
+ok(data.tools.every((t) => CATS.includes(t.category) && t.short && t.short.length <= 70), 'every tool has a category from the list and a short line of at most 70 characters');
+ok(/const CACHE = 'everyday-tools-v(?:[7-9]|\d{2,})'/.test(read('sw.js')), 'service worker cache version is v7 or newer');
+const cfg = read('assets/config.js');
+ok(/ads:\s*{\s*enabled:\s*false,[^}]*test:\s*false/.test(cfg), 'ads are OFF by default and test mode is off (assets/config.js)');
+ok(/contact:\s*{\s*email:\s*''/.test(cfg), 'contact.email is empty in assets/config.js');
+ok(/\[data-ad-slot\]\{display:none\}/.test(read('assets/styles.css')) && /@media print\{[^}]*\[data-ad-slot\]/.test(read('assets/styles.css')), 'ad slots are display:none by default and never print');
+const slotBad = [];
+for (const t of ready) {
+  const h = read('tools/' + t.slug + '/index.html');
+  const n = (h.match(/data-ad-slot=/g) || []).length, at = h.indexOf('data-ad-slot="rectangle"'), how = h.indexOf('id="how"');
+  const tabsEnd = h.lastIndexOf('</ui-tabs>');
+  if (n !== 1 || at < 0 || !(at < how) || !(at > tabsEnd) || !/<h2 id="limits">/.test(h) || !/data-tool="/.test(h) || !/assets\/theme\.js/.test(h) || !/assets\/ui\.js/.test(h)) slotBad.push(t.slug);
+}
+ok(slotBad.length === 0, 'each tool page has one 300x250 ad slot after the tool and before How it works (never inside tabs), a Limits section, the theme script and the UI SDK script' + (slotBad.length ? ': ' + slotBad.join(', ') : ''));
+const noAds = ['about', 'contact', 'privacy', 'licenses'].filter((d) => existsSync(join(root, d, 'index.html')) && /data-ad-slot/.test(read(d + '/index.html')));
+ok(noAds.length === 0 && ['about', 'contact', 'privacy'].every((d) => existsSync(join(root, d, 'index.html'))), 'about, contact and privacy pages exist and have no ad slot (nor licenses)' + (noAds.length ? ': ' + noAds.join(', ') : ''));
+ok((read('index.html').match(/data-ad-slot="banner"/g) || []).length === 1, 'the hub has one banner ad slot');
+ok(!/contact|privacy|about/i.test(read('assets/site.js').split('// Page shell')[1].split('const footer')[0]), 'the header has no contact, privacy or about link (footer only)');
+ok(existsSync(join(root, 'ADS.md')), 'ADS.md exists');
+const sdk = readdirSync(join(root, 'vendor/ui-sdk/web')).filter((n) => n.endsWith('.js'));
+ok(sdk.length === 3 && !/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|https?:\/\//.test(['tabs', 'collapsible', 'segmented-control'].map((n) => read('vendor/ui-sdk/web/' + n + '.js')).join('')), 'UI SDK: three entry files, none makes a request or names a web address');
+ok(/ui-sdk/.test(read('licenses/index.html')) && /vendor\/ui-sdk\/LICENSE/.test(read('licenses/index.html')), 'the licenses page lists the UI SDK');
+const swList = read('sw.js'); const missing = [];
+for (const m of swList.matchAll(/'((?:vendor\/ui-sdk|assets)\/[^']+)'/g)) if (!existsSync(join(root, m[1]))) missing.push(m[1]);
+ok(missing.length === 0, 'every UI SDK and assets file in the offline list exists' + (missing.length ? ': ' + missing.join(', ') : ''));
 console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nAll checks passed');
 process.exit(fails ? 1 : 0);

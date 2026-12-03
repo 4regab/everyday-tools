@@ -6,23 +6,26 @@
   <title>Cooking converter: cups to grams, oven temperatures, recipe scaling</title>
   <meta name="description" content="Convert cups, tablespoons, ml and grams for flour, sugar, butter and more. Convert oven temperatures between Celsius, Fahrenheit and gas mark. Scale a recipe up or down.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="cooking-converter" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Cooking converter</h1>
-    <p class="mt-2 text-stone-700">Cups to grams by ingredient, oven temperatures, and recipe scaling. All numbers are estimates. Flour packs differently from cook to cook, so weigh when you can.</p>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Cooking converter</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Cups to grams by ingredient, oven temperatures, and recipe scaling. All numbers are estimates. Flour packs differently from cook to cook, so weigh when you can.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
-    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Converters" id="tablist">
-      <button class="tab" role="tab" id="t-units" aria-controls="p-units" aria-selected="true">Cups and grams</button>
-      <button class="tab" role="tab" id="t-oven" aria-controls="p-oven" aria-selected="false" tabindex="-1">Oven</button>
-      <button class="tab" role="tab" id="t-scale" aria-controls="p-scale" aria-selected="false" tabindex="-1">Scale a recipe</button>
-    </div>
+    <ui-tabs default-value="units">
+      <ui-tabs-list aria-label="Converters" id="tablist">
+        <ui-tabs-tab value="units"><button type="button" class="tab" id="t-units">Cups and grams</button></ui-tabs-tab>
+        <ui-tabs-tab value="oven"><button type="button" class="tab" id="t-oven">Oven</button></ui-tabs-tab>
+        <ui-tabs-tab value="scale"><button type="button" class="tab" id="t-scale">Scale a recipe</button></ui-tabs-tab>
+      </ui-tabs-list>
 
-    <section class="card rounded-tl-none" id="p-units" role="tabpanel" aria-labelledby="t-units">
+    <ui-tabs-panel class="card" value="units" id="p-units">
       <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label" for="amount">Amount</label>
           <input class="field" id="amount" data-qty type="text" inputmode="decimal" value="1" autocomplete="off"></div>
@@ -41,9 +44,9 @@
         <thead><tr class="border-b border-stone-400"><th scope="col" class="py-2 pr-4">Unit</th><th scope="col" class="py-2">Amount</th></tr></thead>
         <tbody id="units-all"></tbody>
       </table>
-    </section>
+    </ui-tabs-panel>
 
-    <section class="card rounded-tl-none" id="p-oven" role="tabpanel" aria-labelledby="t-oven" hidden>
+    <ui-tabs-panel class="card" value="oven" id="p-oven" hidden>
       <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label" for="oven-val">Temperature</label>
           <input class="field" id="oven-val" type="text" inputmode="decimal" value="180" autocomplete="off"></div>
@@ -63,9 +66,9 @@
         <tbody id="gas-table"></tbody>
       </table>
       <p class="hint mt-3">Fan ovens usually run hotter. Many recipes say to lower the temperature by about 20 °C for a fan oven. Check your oven manual.</p>
-    </section>
+    </ui-tabs-panel>
 
-    <section class="card rounded-tl-none" id="p-scale" role="tabpanel" aria-labelledby="t-scale" hidden>
+    <ui-tabs-panel class="card" value="scale" id="p-scale" hidden>
       <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label" for="serv-from">Recipe makes (servings)</label>
           <input class="field" id="serv-from" data-qty type="text" inputmode="decimal" value="4" autocomplete="off"></div>
@@ -84,16 +87,31 @@ Pinch of salt</textarea></div>
       <h2 class="mt-4 text-lg font-bold">Scaled recipe</h2>
       <pre class="mt-2 whitespace-pre-wrap rounded-lg border border-stone-300 bg-stone-50 p-3 font-mono text-base" id="scaled" aria-live="polite"></pre>
       <p class="mt-3"><button type="button" class="btn-2" id="scale-copy">Copy</button></p>
-    </section>
+    </ui-tabs-panel>
+    </ui-tabs>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">For cups to grams, the page turns your amount into milliliters, then multiplies by the weight of that ingredient per milliliter. The weight used is shown under the result. Dry-ingredient weights are rounded averages from the King Arthur Baking ingredient weight chart; water, milk and honey use typical densities. Real weights vary with brand, humidity and how you scoop. Cups are US cups (236.6 ml) unless you pick the 250 ml metric cup. Scaling just multiplies each starting number by new servings divided by old servings.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>For cups to grams, the page turns your amount into milliliters, then multiplies by the weight of that ingredient per milliliter. The weight used is shown under the result. Dry-ingredient weights are rounded averages from the King Arthur Baking ingredient weight chart; water, milk and honey use typical densities. Real weights vary with brand, humidity and how you scoop. Cups are US cups (236.6 ml) unless you pick the 250 ml metric cup. Scaling just multiplies each starting number by new servings divided by old servings.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>All numbers are estimates. Gram weights are rounded averages and change with brand, humidity and how you scoop. Fan ovens usually run hotter, so check your oven manual.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

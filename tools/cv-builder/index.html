@@ -6,6 +6,8 @@
   <title>CV builder: plain ATS-friendly CV templates, print to PDF</title>
   <meta name="description" content="Build a plain one-column CV that job application systems can read. Pick one of 3 templates, see a live preview, print to PDF, and save or open your CV as a file. Free, no sign-up.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
   <style>
     @page { margin: 14mm; }
@@ -20,12 +22,12 @@
     }
   </style>
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="cv-builder" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">CV builder</h1>
-    <p class="mt-2 text-stone-700">A plain, one-column CV that job application systems can read. Fill in the form, check the preview, then print it to PDF.</p>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">CV builder</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">A plain, one-column CV that job application systems can read. Fill in the form, check the preview, then print it to PDF.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
     <section class="card mt-6" aria-labelledby="save-h">
@@ -98,16 +100,30 @@
 
     <section class="mt-6" id="cv-wrap" aria-labelledby="pv-h">
       <h2 id="pv-h" class="text-lg font-bold">Preview</h2>
-      <article id="cv" class="mt-2 rounded-xl border border-stone-400 bg-white p-4 text-sm text-stone-900 shadow-sm sm:p-8" aria-label="CV preview"></article>
+      <article id="cv" class="paper mt-2 rounded-xl border border-stone-400 bg-white p-4 text-sm text-stone-900 shadow-sm sm:p-8" aria-label="CV preview"></article>
     </section>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">Type in the form and the CV below it updates. Everything you type is shown as plain text, so nothing you paste can change the page. Your CV is saved in this browser as you type, so you can come back later. Turn off Save as I type to stop this; that also deletes the saved copy. Press Delete my saved data to remove it. You can also save the CV as a small file and open it again on this or another device. Printing uses your browser's print window, which can save a PDF. A one-column layout with standard headings (Summary, Experience, Education, Skills, Projects) is easiest for application systems to read. Put one achievement on each line of a job.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Type in the form and the CV below it updates. Everything you type is shown as plain text, so nothing you paste can change the page. Your CV is saved in this browser as you type, so you can come back later. Turn off Save as I type to stop this; that also deletes the saved copy. Press Delete my saved data to remove it. You can also save the CV as a small file and open it again on this or another device. Printing uses your browser's print window, which can save a PDF. A one-column layout with standard headings (Summary, Experience, Education, Skills, Projects) is easiest for application systems to read. Put one achievement on each line of a job.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Your CV is saved in this browser only. On a shared computer, turn Save as I type off. The templates are plain one-column layouts on purpose, so they have no photos, columns or icons. The PDF comes from your browser's print window.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

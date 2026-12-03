@@ -49,7 +49,8 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('diagram', 'tools/text-to-diagram/index.html'), ('ocr', 'tools/photo-to-text/index.html'),
          ('beaut', 'tools/screenshot-beautifier/index.html'), ('audio', 'tools/audio-tools/index.html'),
          ('privacy', 'tools/privacy-checker/index.html')]
-VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
+VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800}), ('small', {'width': 360, 'height': 740})]  # VP=small is the 360x740 phone
+THEME = os.environ.get('THEME', 'light')  # light or dark: the browser's own colour setting, so the site's System choice follows it
 VIEWPORTS = [v for v in VIEWPORTS if v[0] in os.environ.get('VP', 'phone,desktop').split(',')]  # VP=desktop runs one size only
 
 CONTRAST_JS = """() => {
@@ -127,7 +128,7 @@ def decode(png_bytes):
 
 def run_vp(p, vp_name, vp):
     print('\n=== ' + vp_name + ' ' + str(vp) + ' ===', flush=True)
-    ctx = getattr(p, BROWSER).launch(executable_path=BROWSER_EXE, args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] if BROWSER == 'chromium' else []).new_context(viewport=vp, **({'is_mobile': vp_name == 'phone'} if BROWSER != 'firefox' else {}), has_touch=(vp_name == 'phone'), accept_downloads=True, locale='en-US', timezone_id='America/Los_Angeles')
+    ctx = getattr(p, BROWSER).launch(executable_path=BROWSER_EXE, args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] if BROWSER == 'chromium' else []).new_context(viewport=vp, **({'is_mobile': vp_name != 'desktop'} if BROWSER != 'firefox' else {}), has_touch=(vp_name != 'desktop'), accept_downloads=True, locale='en-US', timezone_id='America/Los_Angeles', color_scheme=THEME)
     try:
         if BROWSER == 'chromium': ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE.rstrip('/'))
     except Exception:
@@ -155,7 +156,7 @@ def run_vp(p, vp_name, vp):
         small = pg.evaluate(TAP_JS)
         check(f'{vp_name} {key}: tap targets at least 44px (buttons, fields, links)', not small, small[:6])
 
-    if not ONLY:  # step 1 pages; set ONLY=photo,gpa to run just the named step 2 sections
+    if sel_ok('step1'):  # hub, licenses and the 5 step 1 tools. ONLY=photo,gpa runs just the named sections; ONLY=step1 runs this block alone
         # ---------- hub ----------
         pg = open_page('hub', '')
         pg.keyboard.press('Tab')

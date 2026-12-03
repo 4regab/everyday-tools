@@ -149,7 +149,7 @@
     S.p.forEach((name, i) => {
       const rm = el('button', { type: 'button', class: 'btn-2 ml-1 min-w-11 px-3', 'aria-label': 'Remove ' + name, text: 'x' });
       rm.addEventListener('click', () => removePerson(i));
-      ul.append(el('li', { class: 'flex items-center rounded-lg border border-stone-400 bg-white pl-3' }, el('span', { class: 'font-semibold', text: name }), rm));
+      ul.append(el('li', { class: 'flex items-center rounded-lg border border-stone-400 bg-surface pl-3' }, el('span', { class: 'font-semibold', text: name }), rm));
     });
     // payer, equal ticks, custom boxes (keep what the user already ticked or typed)
     const keepPayer = $('e-payer').value;
@@ -176,7 +176,7 @@
       const who = x.m ? 'custom shares' : (x.q.length === n ? 'shared by everyone' : 'shared by ' + [...x.q].sort((a, b) => a - b).map(nm).join(', '));
       const rm = el('button', { type: 'button', class: 'btn-2 shrink-0', 'aria-label': 'Remove expense ' + x.d, text: 'Remove' });
       rm.addEventListener('click', () => { S.e.splice(k, 1); commit(); });
-      ex.append(el('li', { class: 'flex items-center justify-between gap-3 rounded-lg border border-stone-300 bg-white p-3' },
+      ex.append(el('li', { class: 'flex items-center justify-between gap-3 rounded-lg border border-stone-300 bg-surface p-3' },
         el('span', { class: 'min-w-0 break-words' }, el('strong', { text: x.d }), ' ' + money(x.a) + ', paid by ' + nm(x.w) + ', ' + who),
         rm));
     });

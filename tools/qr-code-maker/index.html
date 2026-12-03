@@ -6,34 +6,37 @@
   <title>Styled QR code maker: link, text, Wi-Fi, contact card</title>
   <meta name="description" content="Make a QR code for a link, text, Wi-Fi network or contact card. Choose colors, size and shape, then download it as PNG or SVG. It all happens in your browser.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="qr-code-maker" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
   <main id="main" class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Styled QR codes</h1>
+    <h1 class="text-2xl font-semibold sm:text-3xl">Styled QR codes</h1>
     <p class="mt-2 max-w-2xl text-stone-700">Make a QR code for a link, some text, a Wi-Fi network or a contact card. Pick colors, shape and size, then download it.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
       <div>
-        <div class="flex flex-wrap gap-1" role="tablist" aria-label="What the code holds" id="tablist">
-          <button class="tab" role="tab" id="t-link" aria-controls="p-link" aria-selected="true">Link</button>
-          <button class="tab" role="tab" id="t-text" aria-controls="p-text" aria-selected="false" tabindex="-1">Text</button>
-          <button class="tab" role="tab" id="t-wifi" aria-controls="p-wifi" aria-selected="false" tabindex="-1">Wi-Fi</button>
-          <button class="tab" role="tab" id="t-card" aria-controls="p-card" aria-selected="false" tabindex="-1">Contact</button>
-        </div>
-        <div class="card rounded-tl-none">
-          <div id="p-link" role="tabpanel" aria-labelledby="t-link">
+        <ui-tabs default-value="link">
+        <ui-tabs-list aria-label="What the code holds" id="tablist">
+          <ui-tabs-tab value="link"><button type="button" class="tab" id="t-link">Link</button></ui-tabs-tab>
+          <ui-tabs-tab value="text"><button type="button" class="tab" id="t-text">Text</button></ui-tabs-tab>
+          <ui-tabs-tab value="wifi"><button type="button" class="tab" id="t-wifi">Wi-Fi</button></ui-tabs-tab>
+          <ui-tabs-tab value="card"><button type="button" class="tab" id="t-card">Contact</button></ui-tabs-tab>
+        </ui-tabs-list>
+        <div class="card">
+          <ui-tabs-panel value="link" id="p-link">
             <label class="label" for="link">Web address</label>
             <input class="field" id="link" type="text" inputmode="url" autocomplete="off" value="https://example.com" placeholder="example.com">
-          </div>
-          <div id="p-text" role="tabpanel" aria-labelledby="t-text" hidden>
+          </ui-tabs-panel>
+          <ui-tabs-panel value="text" id="p-text" hidden>
             <label class="label" for="text">Text</label>
             <textarea class="field" id="text" rows="4" placeholder="Any words, numbers or notes"></textarea>
-          </div>
-          <div id="p-wifi" role="tabpanel" aria-labelledby="t-wifi" hidden class="space-y-4">
+          </ui-tabs-panel>
+          <ui-tabs-panel value="wifi" id="p-wifi" hidden class="space-y-4">
             <div><label class="label" for="ssid">Network name</label>
               <input class="field" id="ssid" type="text" autocomplete="off"></div>
             <div><label class="label" for="wpass">Password</label>
@@ -45,16 +48,17 @@
                 <option value="nopass">None (open network)</option>
               </select></div>
             <label class="flex min-h-11 items-center gap-2 text-base"><input id="whidden" type="checkbox" class="h-6 w-6 shrink-0">Hidden network</label>
-          </div>
-          <div id="p-card" role="tabpanel" aria-labelledby="t-card" hidden class="grid gap-4 sm:grid-cols-2">
+          </ui-tabs-panel>
+          <ui-tabs-panel value="card" id="p-card" hidden class="grid gap-4 sm:grid-cols-2">
             <div><label class="label" for="c-first">First name</label><input class="field" id="c-first" type="text" autocomplete="off"></div>
             <div><label class="label" for="c-last">Last name</label><input class="field" id="c-last" type="text" autocomplete="off"></div>
             <div><label class="label" for="c-org">Company</label><input class="field" id="c-org" type="text" autocomplete="off"></div>
             <div><label class="label" for="c-tel">Phone</label><input class="field" id="c-tel" type="tel" autocomplete="off"></div>
             <div><label class="label" for="c-mail">Email</label><input class="field" id="c-mail" type="email" autocomplete="off"></div>
             <div><label class="label" for="c-url">Website</label><input class="field" id="c-url" type="text" inputmode="url" autocomplete="off"></div>
-          </div>
+          </ui-tabs-panel>
         </div>
+      </ui-tabs>
 
         <fieldset class="card mt-4">
           <legend class="px-2 text-lg font-bold">Style</legend>
@@ -96,14 +100,28 @@
       </div>
     </div>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 max-w-3xl text-stone-700">The page turns your text into a grid of black and white squares using a small open-source QR library that is stored on this site. It draws the grid on your screen and builds the PNG and SVG files on your device. Nothing you type is sent anywhere. Always scan the finished code with your own phone before you print it. Very long text makes a dense code that is hard to scan.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p class="mt-2 max-w-3xl text-stone-700">The page turns your text into a grid of black and white squares using a small open-source QR library that is stored on this site. It draws the grid on your screen and builds the PNG and SVG files on your device. Nothing you type is sent anywhere. Always scan the finished code with your own phone before you print it. Very long text makes a dense code that is hard to scan.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Very long text makes a dense code that is hard to scan. Always scan the finished code with your own phone before you print it.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
   <script src="../../vendor/qrcodegen/qrcodegen.js" defer></script>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

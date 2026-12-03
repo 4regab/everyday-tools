@@ -6,28 +6,34 @@
   <title>Free small tools that run in your browser</title>
   <meta name="description" content="Free tools for cooking, QR codes, dates, design, photos and PDFs, printables, grades, invoices, CVs, study and bill splitting, diagrams, photo to text, screenshots, audio and privacy. No sign-up. Everything runs in your browser.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/config.js"></script>
+  <script src="assets/theme.js"></script>
   <link rel="stylesheet" href="assets/styles.css">
 </head>
-<body data-root="" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold sm:text-4xl">Small tools for everyday jobs</h1>
-    <p id="tagline" class="mt-2 max-w-2xl text-lg text-stone-700"></p>
+  <main id="main" class="mx-auto w-full max-w-5xl flex-1 px-4 pb-8 pt-8 sm:pt-12">
+    <div data-ad-slot="banner" class="mb-8"><div class="ad-box"></div></div>
+    <h1 class="text-3xl font-semibold sm:text-4xl">Small tools for everyday jobs</h1>
+    <p id="tagline" class="mt-3 max-w-2xl text-lg text-stone-700">Small free tools that run in your browser. No sign-up.</p>
     <noscript><p class="card mt-4">These tools need JavaScript. Please turn it on for this site.</p></noscript>
 
     <section id="tools" class="mt-8" aria-labelledby="tools-h">
-      <h2 id="tools-h" class="text-2xl font-bold">All tools</h2>
-      <div class="mt-3 max-w-md">
+      <h2 id="tools-h" class="sr-only">All tools</h2>
+      <div class="max-w-md">
         <label for="search" class="label">Search tools</label>
-        <input id="search" type="search" class="field" placeholder="For example: qr, cups, contrast" autocomplete="off">
+        <input id="search" type="search" class="field" placeholder="Try: qr, cups, contrast. Press / to search" autocomplete="off">
       </div>
-      <p id="count" class="hint mt-3" aria-live="polite"></p>
-      <ul id="list" class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></ul>
+      <ui-segmented-control id="chips" aria-label="Filter by category" default-value="all" class="mt-4 flex flex-wrap gap-2"></ui-segmented-control>
+      <p id="count" class="hint mt-4" aria-live="polite"></p>
+      <ul id="list" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></ul>
     </section>
   </main>
   <footer id="site-footer"></footer>
+  <script src="assets/icons.js" defer></script>
   <script src="assets/site.js" defer></script>
   <script src="assets/hub.js" defer></script>
+  <script type="module" src="assets/ui.js"></script>
 </body>
 </html>

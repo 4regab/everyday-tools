@@ -6,24 +6,27 @@
   <title>Audio tools: trim audio, get audio from a video, record your voice</title>
   <meta name="description" content="Trim an audio file with a waveform, pull the sound out of a video and save it as WAV, or record your voice. Free, no sign-up, and your files stay on your device.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="audio-tools" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Audio tools</h1>
-    <p class="mt-2 text-stone-700">Trim a sound file, take the sound out of a video, or record your voice. Your files stay on your device.</p>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Audio tools</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Trim a sound file, take the sound out of a video, or record your voice. Your files stay on your device.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
-    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Audio tools" id="tablist">
-      <button class="tab" role="tab" id="t-trim" aria-controls="p-trim" aria-selected="true">Trim audio</button>
-      <button class="tab" role="tab" id="t-extract" aria-controls="p-extract" aria-selected="false" tabindex="-1">Audio from video</button>
-      <button class="tab" role="tab" id="t-record" aria-controls="p-record" aria-selected="false" tabindex="-1">Voice recorder</button>
-    </div>
+    <ui-tabs default-value="trim">
+      <ui-tabs-list aria-label="Audio tools" id="tablist">
+        <ui-tabs-tab value="trim"><button type="button" class="tab" id="t-trim">Trim audio</button></ui-tabs-tab>
+        <ui-tabs-tab value="extract"><button type="button" class="tab" id="t-extract">Audio from video</button></ui-tabs-tab>
+        <ui-tabs-tab value="record"><button type="button" class="tab" id="t-record">Voice recorder</button></ui-tabs-tab>
+      </ui-tabs-list>
 
     <!-- A. Trim -->
-    <section class="card rounded-tl-none" id="p-trim" role="tabpanel" aria-labelledby="t-trim">
+    <ui-tabs-panel class="card" value="trim" id="p-trim">
       <label class="label" for="tr-file">Audio file (MP3, WAV, M4A, OGG, WebM)</label>
       <input class="field" id="tr-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.webm,.flac">
       <p class="hint mt-2">Size limit: 100 MB. The page decodes the whole file, so long files need more memory.</p>
@@ -43,20 +46,20 @@
           <button type="button" class="btn" id="tr-dl">Download WAV</button>
         </div>
       </div>
-    </section>
+    </ui-tabs-panel>
 
     <!-- B. Audio from video -->
-    <section class="card rounded-tl-none" id="p-extract" role="tabpanel" aria-labelledby="t-extract" hidden>
+    <ui-tabs-panel class="card" value="extract" id="p-extract" hidden>
       <label class="label" for="ex-file">Video file (MP4, WebM, MOV)</label>
       <input class="field" id="ex-file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv">
       <p class="hint mt-2">Size limit: 100 MB. This only works when your browser can read the sound in the file. Some formats, such as some MOV or MKV files, are not supported.</p>
       <p class="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" id="ex-msg" role="status">Choose a video to start.</p>
       <p class="result mt-4" id="ex-info" data-live="status" hidden></p>
       <div class="mt-4"><button type="button" class="btn" id="ex-dl" disabled>Download WAV</button></div>
-    </section>
+    </ui-tabs-panel>
 
     <!-- C. Recorder -->
-    <section class="card rounded-tl-none" id="p-record" role="tabpanel" aria-labelledby="t-record" hidden>
+    <ui-tabs-panel class="card" value="record" id="p-record" hidden>
       <p class="rounded-lg border border-stone-400 bg-stone-50 p-3 text-sm text-stone-800">The recording is saved as your browser makes it: usually WebM (Chrome, Firefox) or MP4 (Safari). It is not an MP3 file.</p>
       <div class="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" class="btn" id="rc-start">Start recording</button>
@@ -71,16 +74,31 @@
           <button type="button" class="btn-2" id="rc-wav" hidden>Download WAV (shows the length)</button></div>
         <p class="hint mt-2">The original recording file may show no length in some players. The WAV file always shows it.</p>
       </div>
-    </section>
+    </ui-tabs-panel>
+    </ui-tabs>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">Your browser opens the sound in the file and the page works with it in memory. Trimming and taking the audio from a video both save a WAV file. WAV is large because it is not compressed: about 10 MB per minute for CD quality stereo. The voice recorder uses the browser's own recorder. Nothing is uploaded, and no conversion program is used, so MP3 output is not offered.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Your browser opens the sound in the file and the page works with it in memory. Trimming and taking the audio from a video both save a WAV file. WAV is large because it is not compressed: about 10 MB per minute for CD quality stereo. The voice recorder uses the browser's own recorder. Nothing is uploaded, and no conversion program is used, so MP3 output is not offered.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Trimming and taking audio from a video both save a WAV file only. WAV is large (about 10 MB a minute for CD quality stereo), and there is no MP3. Your browser has to be able to read the file. Files over 100 MB are refused, and reading stops after 20 seconds with a message. The voice recorder saves whatever file type your browser gives (webm or mp4).</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

@@ -79,7 +79,7 @@
   function render() {
     const d = read(), st = STYLE[d.template] || STYLE.classic, c = d.contact, box = $('cv');
     box.textContent = '';
-    box.className = 'mt-2 rounded-xl border border-stone-400 bg-white p-4 text-sm text-stone-900 shadow-sm sm:p-8 ' + st.root;
+    box.className = 'paper mt-2 rounded-xl border border-stone-400 bg-white p-4 text-sm text-stone-900 shadow-sm sm:p-8 ' + st.root;
     const head = el('header', { class: st.head });
     head.append(el('h3', { class: st.name, text: c.name.trim() || 'Your name' }));
     if (c.title.trim()) head.append(el('p', { class: st.sub, text: c.title.trim() }));

@@ -6,6 +6,8 @@
   <title>Printables generator: graph paper, lined paper, dot grid, music staff, planner, certificate</title>
   <meta name="description" content="Make printable graph paper, lined paper, dot grid, music staff paper, a weekly planner, a habit tracker and a certificate. Pick A4 or Letter and print. Nothing is uploaded.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
   <style>
     #sheet svg { display: block; width: 100%; height: auto; background: #fff; }
@@ -21,12 +23,12 @@
   </style>
   <style id="page-style"></style>
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="printables" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Printables generator</h1>
-    <p class="mt-2 text-stone-700">Graph paper, lined paper, dot grid, music staff paper, a weekly planner, a habit tracker and a certificate. Pick the paper, check the preview, then print.</p>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Printables generator</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Graph paper, lined paper, dot grid, music staff paper, a weekly planner, a habit tracker and a certificate. Pick the paper, check the preview, then print.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
     <section class="card mt-6" aria-labelledby="opts-h">
@@ -55,14 +57,28 @@
       <div id="sheet" class="mx-auto max-w-md shadow"></div>
     </section>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">The page draws the sheet as a vector picture at the real paper size, so lines stay sharp at any printer quality. Printing uses your browser's own print window, which can also save a PDF. The paper size is set for you in the print window. Most printers cannot print right to the edge, so keep a margin of 5 mm or more. Check the preview, then print one page to test it.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>The page draws the sheet as a vector picture at the real paper size, so lines stay sharp at any printer quality. Printing uses your browser's own print window, which can also save a PDF. The paper size is set for you in the print window. Most printers cannot print right to the edge, so keep a margin of 5 mm or more. Check the preview, then print one page to test it.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Most printers cannot print right to the edge, so keep a margin of 5 mm or more. Print one page to test first. The paper size is chosen in your browser's print window.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

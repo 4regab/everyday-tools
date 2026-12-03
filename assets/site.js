@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const root = document.body.dataset.root || '';
-  const ET = (window.ET = { root });
+  const ET = (window.ET = Object.assign(window.ET || {}, { root }));
 
   // Make an element. attrs: class, text, or any attribute. kids: nodes or strings (strings become text nodes).
   ET.el = function (tag, attrs, ...kids) {
@@ -92,61 +92,71 @@
     try { await img.decode(); return ''; } catch (e) { return ET.HEIC_MESSAGE; } finally { URL.revokeObjectURL(url); }
   };
 
-  // Tabs. listEl holds buttons with role=tab and aria-controls=<panel id>. Left/Right/Home/End keys move.
-  // opts.onChange(id) runs after a tab is shown.
+  // Tabs (UI SDK <ui-tabs>). listEl is the <ui-tabs-list>. Each tab button has id t-<name> and its panel has id p-<name>.
+  // opts.onChange(panelId) runs after a tab is shown, by the user or by show(). show(panelId) returns false when there is no such tab.
   ET.tabs = function (listEl, opts) {
-    const tabs = [...listEl.querySelectorAll('[role=tab]')];
-    const panelOf = (t) => document.getElementById(t.getAttribute('aria-controls'));
-    function show(t, focus) {
-      for (const x of tabs) {
-        const on = x === t;
-        x.setAttribute('aria-selected', on ? 'true' : 'false');
-        x.tabIndex = on ? 0 : -1;
-        panelOf(x).hidden = !on;
-      }
-      if (focus) t.focus();
-      if (opts && opts.onChange) opts.onChange(t.getAttribute('aria-controls'));
-    }
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => show(t, false));
-      t.addEventListener('keydown', (e) => {
-        const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-        if (k === undefined) return;
-        e.preventDefault();
-        show(tabs[(k + tabs.length) % tabs.length], true);
-      });
-    });
-    return { show: (id) => { const t = tabs.find((x) => x.getAttribute('aria-controls') === id); if (t) show(t, false); return !!t; } };
+    const rootEl = listEl.closest('ui-tabs');
+    const panels = [...rootEl.querySelectorAll('ui-tabs-panel')];
+    const names = panels.map((p) => p.id.slice(2));
+    rootEl.addEventListener('valuechange', (e) => { if (opts && opts.onChange) opts.onChange('p-' + e.detail.value); });
+    return {
+      show: (id) => {
+        const name = id.slice(2);
+        if (!names.includes(name)) return false;
+        const up = customElements.get('ui-tabs') && rootEl instanceof customElements.get('ui-tabs');
+        if (up) rootEl.value = name;
+        else {
+          // the UI SDK has not started yet: set the starting tab, and show the right panel meanwhile
+          rootEl.setAttribute('default-value', name);
+          for (const p of panels) p.hidden = p.id !== id;
+        }
+        if (opts && opts.onChange) opts.onChange(id);
+        return true;
+      },
+    };
   };
 
-  // Page shell: header and footer, built from tools.json.
+  // Page shell: header and footer. Built at once, so nothing moves when tools.json arrives; the site name is filled in from tools.json.
+  const brandName = ET.el('span');
+  const header = document.getElementById('site-header');
+  if (header) {
+    header.className = 'site-header';
+    const sw = ET.el('ui-segmented-control', { id: 'theme-switch', class: 'theme-switch', 'aria-label': 'Theme', 'default-value': window.ETTheme ? window.ETTheme.get() : 'system' });
+    for (const [v, label, icon] of [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'system']]) {
+      sw.append(ET.el('ui-segmented-control-item', { value: v, 'aria-label': label, title: label }, ET.icon(icon)));
+    }
+    const logo = ET.el('span', { class: 'inline-flex h-7 w-7 items-center justify-center rounded-md bg-accent text-accent-fg' });
+    logo.append(ET.icon('logo'));
+    header.append(
+      ET.el('div', { class: 'site-header-in' },
+        ET.el('a', { href: root + 'index.html', class: 'brand' }, logo, brandName),
+        ET.el('nav', { class: 'nav', 'aria-label': 'Main' },
+          ET.el('a', { href: root + 'index.html#search', class: 'navlink' }, ET.icon('search'), ET.el('span', { class: 'sr-only sm:not-sr-only', text: 'Search' })),
+          ET.el('a', { href: root + 'index.html#tools', class: 'navlink' }, ET.icon('grid', 'sm:hidden'), ET.el('span', { class: 'sr-only sm:not-sr-only', text: 'All tools' })),
+          sw)));
+  }
+
+  const footer = document.getElementById('site-footer');
+  if (footer) {
+    footer.className = 'site-footer';
+    const slug = document.body.dataset.tool;
+    const link = (href, text) => ET.el('a', { href: root + href, class: 'inline-flex min-h-11 items-center underline', text });
+    footer.append(
+      ET.el('div', { class: 'mx-auto max-w-5xl space-y-3 px-4 py-8 text-sm text-stone-700' },
+        ET.el('p', { class: 'text-base font-semibold text-stone-900', text: 'Your files and text never leave your device.' }),
+        ET.el('p', { text: 'Every tool runs in your browser. This site is hosted on GitHub Pages, which sees normal page requests.' }),
+        ET.el('nav', { class: 'flex flex-wrap gap-x-5', 'aria-label': 'Footer' },
+          link('about/index.html', 'About'), link('contact/index.html', 'Contact'), link('privacy/index.html', 'Privacy'), link('licenses/index.html', 'Third-party licenses'),
+          slug ? link('contact/index.html?tool=' + encodeURIComponent(slug) + '#report', 'Report a problem with this tool') : '')));
+  }
+
   ET.ready = fetch(root + 'tools.json')
     .then((r) => r.json())
     .then((data) => {
       ET.data = data;
       const name = data.site.name;
-      const pageTitle = document.title;
-      document.title = pageTitle + ' | ' + name;
-
-      const header = document.getElementById('site-header');
-      if (header) {
-        header.className = 'border-b border-stone-300 bg-white';
-        header.append(
-          ET.el('div', { class: 'mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3' },
-            ET.el('a', { href: root + 'index.html', class: 'min-h-11 py-2 text-xl font-bold text-teal-800', text: name }),
-            ET.el('a', { href: root + 'index.html#tools', class: 'min-h-11 py-2 text-base font-semibold text-stone-800 underline', text: 'All tools' })));
-      }
-
-      const footer = document.getElementById('site-footer');
-      if (footer) {
-        footer.className = 'mt-12 border-t border-stone-300 bg-white';
-        footer.append(
-          ET.el('div', { class: 'mx-auto max-w-5xl space-y-2 px-4 py-6 text-sm text-stone-700' },
-            ET.el('p', { class: 'text-base font-semibold text-stone-900', text: 'Your files and text never leave your device.' }),
-            ET.el('p', { text: 'Every tool runs in your browser. This site is hosted on GitHub Pages, which sees normal page requests.' }),
-            ET.el('p', {},
-              ET.el('a', { href: root + 'licenses/index.html', class: 'inline-block min-h-11 py-2 underline', text: 'Third-party licenses' }))));
-      }
+      document.title = document.title + ' | ' + name;
+      brandName.textContent = name;
       document.dispatchEvent(new Event('et-ready'));
       return data;
     })

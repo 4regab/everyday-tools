@@ -6,15 +6,22 @@
   <title>Third-party licenses</title>
   <meta name="description" content="Open-source code used by this site, with the license file for each one.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <script src="../assets/config.js"></script>
+  <script src="../assets/theme.js"></script>
   <link rel="stylesheet" href="../assets/styles.css">
 </head>
-<body data-root="../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Third-party licenses</h1>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Third-party licenses</h1>
     <p class="mt-2 text-stone-700">This site uses a few open-source pieces. Each one is copied into this site and comes with its license file. Nothing is loaded from another website.</p>
     <ul class="mt-6 space-y-4">
+      <li class="card">
+        <h2 class="text-lg font-bold">UI SDK by Vercel (web components)</h2>
+        <p class="mt-1 text-stone-700">Used for tabs, the open and close sections, the theme switch and the category filter (version 0.1.0-beta.23, plain files, no build step). Apache License 2.0. Source: github.com/vercel-labs/ui.</p>
+        <p class="mt-2"><a class="inline-block min-h-11 py-2 underline" href="../vendor/ui-sdk/LICENSE">Read the license file</a></p>
+      </li>
       <li class="card">
         <h2 class="text-lg font-bold">QR Code generator library by Project Nayuki</h2>
         <p class="mt-1 text-stone-700">Used by the Styled QR codes tool. MIT License. Source: github.com/nayuki/QR-Code-generator.</p>
@@ -68,6 +75,8 @@
     <p class="mt-6 text-stone-700">Cooking weights are rounded estimates based on the King Arthur Baking ingredient weight chart and typical densities. All other tool code on this site is original.</p>
   </main>
   <footer id="site-footer"></footer>
+  <script src="../assets/icons.js" defer></script>
   <script src="../assets/site.js" defer></script>
+  <script type="module" src="../assets/ui.js"></script>
 </body>
 </html>

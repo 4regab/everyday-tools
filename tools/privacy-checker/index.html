@@ -6,23 +6,26 @@
   <title>Privacy checker: see and remove hidden photo details, test a password offline</title>
   <meta name="description" content="See the hidden details in a photo (camera, date, GPS place), remove them, and test how strong a password is. Free, offline, and your files and password never leave your device.">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../assets/config.js"></script>
+  <script src="../../assets/theme.js"></script>
   <link rel="stylesheet" href="../../assets/styles.css">
 </head>
-<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+<body data-root="../../" data-tool="privacy-checker" class="flex min-h-screen flex-col antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-surface focus:p-3">Skip to main content</a>
   <header id="site-header"></header>
-  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-    <h1 class="text-3xl font-bold">Privacy checker</h1>
-    <p class="mt-2 text-stone-700">See what a photo says about you, remove it, and test a password. Nothing leaves your device.</p>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 pt-6 sm:pt-10">
+    <h1 class="text-2xl font-semibold sm:text-3xl">Privacy checker</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">See what a photo says about you, remove it, and test a password. Nothing leaves your device.</p>
     <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
 
-    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Privacy tools" id="tablist">
-      <button class="tab" role="tab" id="t-photo" aria-controls="p-photo" aria-selected="true">Photo details</button>
-      <button class="tab" role="tab" id="t-pass" aria-controls="p-pass" aria-selected="false" tabindex="-1">Password strength</button>
-    </div>
+    <ui-tabs default-value="photo">
+      <ui-tabs-list aria-label="Privacy tools" id="tablist">
+        <ui-tabs-tab value="photo"><button type="button" class="tab" id="t-photo">Photo details</button></ui-tabs-tab>
+        <ui-tabs-tab value="pass"><button type="button" class="tab" id="t-pass">Password strength</button></ui-tabs-tab>
+      </ui-tabs-list>
 
     <!-- A and B. Photo details and removal -->
-    <section class="card rounded-tl-none" id="p-photo" role="tabpanel" aria-labelledby="t-photo">
+    <ui-tabs-panel class="card" value="photo" id="p-photo">
       <label class="label" for="ph-file">Photo (JPEG, PNG or WebP)</label>
       <input class="field" id="ph-file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
       <p class="hint mt-2">Size limit: 50 MB. HEIC photos are not supported: on iPhone, set Camera to Most Compatible, or share the photo as JPEG.</p>
@@ -59,10 +62,10 @@
         </table>
         <div class="mt-4"><button type="button" class="btn" id="ph-dl">Download clean photo</button></div>
       </div>
-    </section>
+    </ui-tabs-panel>
 
     <!-- C. Password strength -->
-    <section class="card rounded-tl-none" id="p-pass" role="tabpanel" aria-labelledby="t-pass" hidden>
+    <ui-tabs-panel class="card" value="pass" id="p-pass" hidden>
       <p class="rounded-lg border border-stone-400 bg-stone-50 p-3 text-sm text-stone-800">Your password never leaves your device and is never saved. This test works offline. It <strong>cannot check whether your password has leaked</strong> in a data breach. Do not reuse a password you use anywhere else.</p>
       <div class="mt-4">
         <label class="label" for="pw">Password to test</label>
@@ -78,16 +81,31 @@
         <ul class="mt-2 list-disc pl-6 text-stone-800" id="pw-tips"></ul>
       </div>
       <p class="hint mt-4">The rating comes from a free open-source estimator (zxcvbn) that looks for common passwords, names, dates, keyboard patterns and repeats. It is a good guide, not a promise. The time shown assumes an attacker who has stolen a database and tries 10 billion guesses a second.</p>
-    </section>
+    </ui-tabs-panel>
+    </ui-tabs>
 
-    <section class="mt-8" aria-labelledby="how">
-      <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">Photos often carry hidden notes: the phone or camera, the time, and sometimes the exact GPS place. The page reads these notes in your browser and shows them. For a JPEG, it removes them by cutting out the note blocks and keeping the picture data exactly as it was, so the quality does not change. For PNG and WebP, it draws the picture again and saves a new file. Removing the details from a photo does not remove what is in the picture itself, such as a street sign or a face.</p>
-    </section>
+        <div data-ad-slot="rectangle" class="mt-8"><div class="ad-box"></div></div>
+
+    <div class="about-tool mt-10 border-t border-stone-300">
+      <ui-collapsible class="disclosure">
+        <h2 id="how"><ui-collapsible-trigger><button type="button">How it works</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Photos often carry hidden notes: the phone or camera, the time, and sometimes the exact GPS place. The page reads these notes in your browser and shows them. For a JPEG, it removes them by cutting out the note blocks and keeping the picture data exactly as it was, so the quality does not change. For PNG and WebP, it draws the picture again and saves a new file. Removing the details from a photo does not remove what is in the picture itself, such as a street sign or a face.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+      <ui-collapsible class="disclosure">
+        <h2 id="limits"><ui-collapsible-trigger><button type="button">Limits</button></ui-collapsible-trigger></h2>
+        <ui-collapsible-panel hidden>
+          <p>Removing details from a photo does not remove what is in the picture itself, such as a street sign or a face. The password check works offline and cannot tell whether a password has leaked before. Its score is an estimate, not a promise.</p>
+        </ui-collapsible-panel>
+      </ui-collapsible>
+    </div>
   </main>
   <footer id="site-footer"></footer>
   <script src="../../vendor/zxcvbn/zxcvbn.js" defer></script>
+  <script src="../../assets/icons.js" defer></script>
   <script src="../../assets/site.js" defer></script>
   <script src="tool.js" defer></script>
+  <script type="module" src="../../assets/ui.js"></script>
 </body>
 </html>

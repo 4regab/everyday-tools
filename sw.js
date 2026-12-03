@@ -1,12 +1,14 @@
 /* Offline copy. Network first, so updates show up; falls back to the saved copy when offline.
-   Only same-host GET requests are saved. Bump CACHE to drop old copies. */
-const CACHE = 'everyday-tools-v6';
+   Only same-host GET requests are saved (so ad network scripts, which come from another host, are never saved). Bump CACHE to drop old copies. */
+const CACHE = 'everyday-tools-v7';
 
 // Step 2 and 3 pages are saved on install, so they work offline even before first use.
 // Step 3 heavy libraries (Mermaid, OCR program and English data, password rater) are NOT listed here, so a first visit stays light;
 // they are saved the first time the page asks for them. Step 1 pages are saved when first opened. Missing files are skipped, not fatal.
 const PRECACHE = [
-  'assets/num.js', 'assets/regex-worker.js',
+  'assets/config.js', 'assets/theme.js', 'assets/icons.js', 'assets/ui.js', 'assets/num.js', 'assets/regex-worker.js',
+  'contact/index.html', 'privacy/index.html', 'about/index.html', 'licenses/index.html',
+  'vendor/ui-sdk/web/chunks/B7MrZs56.js', 'vendor/ui-sdk/web/chunks/BJhji1I1.js', 'vendor/ui-sdk/web/chunks/BQaXyK5G.js', 'vendor/ui-sdk/web/chunks/BVtmVrFK.js', 'vendor/ui-sdk/web/chunks/B_dtqm27.js', 'vendor/ui-sdk/web/chunks/BaXqclcO.js', 'vendor/ui-sdk/web/chunks/Bb186-UP.js', 'vendor/ui-sdk/web/chunks/CMg-8UVf.js', 'vendor/ui-sdk/web/chunks/CRa-au42.js', 'vendor/ui-sdk/web/chunks/CSLoVudt.js', 'vendor/ui-sdk/web/chunks/CVvnktKm.js', 'vendor/ui-sdk/web/chunks/CpZsDryO.js', 'vendor/ui-sdk/web/chunks/D3xrEINW.js', 'vendor/ui-sdk/web/chunks/DFjj0KgD.js', 'vendor/ui-sdk/web/chunks/DKqUfyc8.js', 'vendor/ui-sdk/web/chunks/DLD1nLe2.js', 'vendor/ui-sdk/web/chunks/DnFXe_lF.js', 'vendor/ui-sdk/web/chunks/DwDzyh5f.js', 'vendor/ui-sdk/web/chunks/h0hQqoUP.js', 'vendor/ui-sdk/web/collapsible.js', 'vendor/ui-sdk/web/segmented-control.js', 'vendor/ui-sdk/web/tabs.js',
   'tools/photo-size-fixer/', 'tools/photo-size-fixer/index.html', 'tools/photo-size-fixer/tool.js', 'tools/photo-size-fixer/crop.js', 'tools/photo-size-fixer/pdf.js',
   'tools/printables/', 'tools/printables/index.html', 'tools/printables/tool.js',
   'tools/bill-splitter/', 'tools/bill-splitter/index.html', 'tools/bill-splitter/tool.js',
