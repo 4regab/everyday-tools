@@ -40,7 +40,8 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('gpa', 'tools/gpa-calculator/index.html'),
          ('free', 'tools/freelancer-kit/index.html'),
          ('cv', 'tools/cv-builder/index.html'),
-         ('study', 'tools/study-kit/index.html')]
+         ('study', 'tools/study-kit/index.html'),
+         ('split', 'tools/bill-splitter/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -714,6 +715,85 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} study: page says browsers may slow timers in background tabs', 'slow down timers' in T('#p-timer'))
         pg.fill('#pm-work', '25'); shot(pg, 'study', 'timer'); audit(pg, 'study-timer'); check(f'{vp_name} study: no script errors in the timer', not errs2, errs2); pg.close()
 
+    # ---------- bill splitter ----------
+    if sel_ok('split'):
+        import base64 as _b64
+        def b64u(s): return _b64.urlsafe_b64encode(s.encode()).decode().rstrip('=')
+        errs3 = []
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: errs3.append(str(e)))
+        pg.goto(BASE + 'tools/bill-splitter/index.html'); pg.wait_for_selector('#site-header a'); pg.wait_for_selector('#sp-pay li')
+        T = lambda i: pg.inner_text(i)
+        add_p = lambda n: (pg.fill('#sp-name', n), pg.click('#sp-addp'))
+        pg.click('#sp-addp'); check(f'{vp_name} split: empty name gives a message', 'Type a name' in T('#sp-pmsg'))
+        add_p('Ana'); add_p('Ben'); add_p('Cy'); add_p('ana'); check(f'{vp_name} split: a repeated name is refused', 'already in the list' in T('#sp-pmsg') and pg.locator('#sp-people li').count() == 3, T('#sp-pmsg'))
+        pg.click('#e-add') if False else None
+        pg.fill('#e-desc', 'Dinner'); pg.fill('#e-amt', 'abc'); pg.click('#e-add'); check(f'{vp_name} split: a bad amount gives a message', 'at most 2 decimals' in T('#e-msg'))
+        pg.fill('#e-amt', '12.345'); pg.click('#e-add'); check(f'{vp_name} split: 3 decimals are refused (no hidden rounding)', 'at most 2 decimals' in T('#e-msg'))
+        pg.fill('#e-amt', '90'); pg.select_option('#e-payer', label='Ana'); pg.click('#e-add')
+        pg.fill('#e-desc', 'Taxi'); pg.fill('#e-amt', '30'); pg.select_option('#e-payer', label='Ben'); pg.select_option('#e-mode', 'cu')
+        pg.fill('#e-c-0', '5'); pg.fill('#e-c-1', '10'); pg.fill('#e-c-2', '14'); check(f'{vp_name} split: custom shares that do not add up show how much is left', 'Left to share: $1.00' in T('#e-left'), T('#e-left'))
+        pg.click('#e-add'); check(f'{vp_name} split: custom shares not adding up are refused with the numbers', 'add up to $29.00, but the expense is $30.00' in T('#e-msg'), T('#e-msg'))
+        pg.fill('#e-c-2', '15'); check(f'{vp_name} split: when they add up it says so', 'add up to $30.00' in T('#e-left')); pg.click('#e-add')
+        pg.select_option('#e-mode', 'eq'); pg.fill('#e-desc', 'Groceries'); pg.fill('#e-amt', '45,50'); pg.select_option('#e-payer', label='Cy'); pg.uncheck('#e-q-1'); pg.click('#e-add')
+        check(f'{vp_name} split: 3 expenses listed', pg.locator('#sp-exps li').count() == 3 and 'paid by Cy, shared by Ana, Cy' in T('#sp-exps'), T('#sp-exps'))
+        pays = sorted(pg.locator('#sp-pay li').all_inner_texts())
+        check(f'{vp_name} split: 3 people, unequal shares settle to Ben pays Ana $10.00 and Cy pays Ana $22.25', pays == ['Ben pays Ana $10.00', 'Cy pays Ana $22.25'], pays)
+        rows = [r.split('\t') for r in pg.locator('#sp-bal tr').all_inner_texts()]
+        check(f'{vp_name} split: balances table (paid, share, balance)', rows == [['Ana', '$90.00', '$57.75', '$32.25'], ['Ben', '$30.00', '$40.00', '-$10.00'], ['Cy', '$45.50', '$67.75', '-$22.25']], rows)
+        url = pg.url; check(f'{vp_name} split: the link holds the split after #s=', '#s=' in url and pg.input_value('#sp-link') == url, url[:60])
+        pg.click('#sp-copy'); check(f'{vp_name} split: Copy link puts the link on the clipboard', pg.evaluate('navigator.clipboard.readText()') == url)
+        shot(pg, 'split', 'main'); audit(pg, 'split')
+        p2 = ctx.new_page(); p2.on('pageerror', lambda e: errs3.append(str(e))); p2.goto(url); p2.wait_for_selector('#sp-pay li')
+        check(f'{vp_name} split: opening the link shows the same people, expenses and payments', sorted(p2.locator('#sp-pay li').all_inner_texts()) == pays and p2.locator('#sp-people li').count() == 3 and p2.locator('#sp-exps li').count() == 3 and 'Opened the split from the link: 3 people, 3 expenses' in p2.inner_text('#sp-msg'), p2.inner_text('#sp-msg'))
+        p2.click('#sp-new'); check(f'{vp_name} split: Start new asks to click again', 'Click again' in p2.inner_text('#sp-new') and p2.locator('#sp-people li').count() == 3)
+        p2.click('#sp-new'); check(f'{vp_name} split: second click clears everything and the link', p2.locator('#sp-people li').count() == 0 and '#s=' not in p2.url and p2.input_value('#sp-link') == p2.url and p2.locator('#sp-exps li').inner_text() == 'No expenses yet.')
+        p2.close()
+        # removing people and expenses
+        pg.click('[aria-label="Remove Ben"]'); check(f'{vp_name} split: a person in expenses cannot be removed', 'Remove those expenses first' in T('#sp-pmsg') and pg.locator('#sp-people li').count() == 3)
+        pg.click('[aria-label="Remove expense Groceries"]'); check(f'{vp_name} split: removing an expense updates the payments', pg.locator('#sp-exps li').count() == 2 and sorted(pg.locator('#sp-pay li').all_inner_texts()) != pays)
+        add_p('Dee'); pg.click('[aria-label="Remove Dee"]'); check(f'{vp_name} split: a person not in any expense can be removed', pg.locator('#sp-people li').count() == 3 and T('#sp-pmsg') == '')
+        # names with unicode and HTML round trip
+        pg.click('#sp-new'); pg.click('#sp-new')
+        add_p('Zoë 日本'); add_p('<img src=x onerror="window.__q=1">'); pg.fill('#e-amt', '10'); pg.fill('#e-desc', '<b>Pizza</b> 🍕'); pg.click('#e-add')
+        link = pg.url; p3 = ctx.new_page(); p3.on('pageerror', lambda e: errs3.append(str(e))); p3.goto(link); p3.wait_for_selector('#sp-pay li')
+        check(f'{vp_name} split: unicode and HTML in names are kept as text through the link', p3.locator('#sp-people li').first.inner_text().startswith('Zoë 日本') and p3.locator('#sp-people img').count() == 0 and p3.evaluate('window.__q') is None and '<b>Pizza</b> 🍕' in p3.inner_text('#sp-exps'), p3.inner_text('#sp-people'))
+        p3.close()
+        # cents: 10.00 between 3 people
+        pg.click('#sp-new'); pg.click('#sp-new'); add_p('Ana'); add_p('Ben'); add_p('Cy'); pg.fill('#e-amt', '10'); pg.select_option('#e-payer', label='Ana'); pg.click('#e-add')
+        rows = [r.split('\t') for r in pg.locator('#sp-bal tr').all_inner_texts()]; pays = sorted(pg.locator('#sp-pay li').all_inner_texts())
+        check(f'{vp_name} split: $10.00 over 3 people is $3.34 + $3.33 + $3.33 (no cent lost)', [r[2] for r in rows] == ['$3.34', '$3.33', '$3.33'] and pays == ['Ben pays Ana $3.33', 'Cy pays Ana $3.33'], (rows, pays))
+        pg.fill('#sp-cur', '₱'); check(f'{vp_name} split: the currency symbol is used everywhere', all('₱' in p for p in pg.locator('#sp-pay li').all_inner_texts()) and '#s=' in pg.url)
+        pg.fill('#sp-cur', '$')
+        # fewest payments: nets +5,+4,-4,-3,-2 need 3 payments (greedy would use 4)
+        pg.click('#sp-new'); pg.click('#sp-new')
+        for nme in ['P1', 'P2', 'P3', 'P4', 'P5']: add_p(nme)
+        pg.fill('#e-desc', 'E1'); pg.fill('#e-amt', '9'); pg.select_option('#e-payer', label='P1'); pg.select_option('#e-mode', 'cu'); pg.fill('#e-c-0', '4'); pg.fill('#e-c-2', '4'); pg.fill('#e-c-3', '1'); pg.click('#e-add')
+        pg.fill('#e-desc', 'E2'); pg.fill('#e-amt', '7'); pg.select_option('#e-payer', label='P2'); pg.fill('#e-c-1', '3'); pg.fill('#e-c-3', '2'); pg.fill('#e-c-4', '2'); pg.click('#e-add')
+        pays = sorted(pg.locator('#sp-pay li').all_inner_texts())
+        check(f'{vp_name} split: balances +5 +4 -4 -3 -2 settle in 3 payments, not 4', pays == ['P3 pays P2 $4.00', 'P4 pays P1 $3.00', 'P5 pays P1 $2.00'], pays)
+        # all settled
+        pg.click('#sp-new'); pg.click('#sp-new'); add_p('A'); add_p('B'); pg.fill('#e-amt', '10'); pg.select_option('#e-mode', 'eq'); pg.click('#e-add'); pg.select_option('#e-payer', label='B'); pg.fill('#e-amt', '10'); pg.click('#e-add')
+        check(f'{vp_name} split: equal expenses both ways settle to nothing', 'Everyone is settled' in T('#sp-pay'), T('#sp-pay'))
+        pg.click('#sp-new'); pg.click('#sp-new'); add_p('Solo'); pg.fill('#e-amt', '5'); pg.click('#e-add'); check(f'{vp_name} split: one person cannot add an expense', 'at least 2 people' in T('#e-msg'))
+        for i in range(20): add_p(f'X{i}')
+        check(f'{vp_name} split: more than 20 people is refused', 'Up to 20' in T('#sp-pmsg') and pg.locator('#sp-people li').count() == 20)
+        # broken links
+        good = 'tools/bill-splitter/index.html'
+        bads = {'not base64': '#s=@@@@', 'cut off': '#s=' + b64u(json.dumps({'c': '$', 'p': ['A', 'B'], 'e': []}))[:-6], 'empty object': '#s=' + b64u('{}'),
+                'wrong key': '#oops', 'index out of range': '#s=' + b64u(json.dumps({'c': '$', 'p': ['A'], 'e': [{'d': 'x', 'a': 100, 'w': 5, 'q': [0]}]})),
+                'shares do not add up': '#s=' + b64u(json.dumps({'c': '$', 'p': ['A', 'B'], 'e': [{'d': 'x', 'a': 100, 'w': 0, 'm': [10, 10]}]})),
+                'text not json': '#s=' + b64u('hello'), 'bytes not utf8': '#s=_-8', 'too long': '#s=' + 'A' * 20000,
+                'negative amount': '#s=' + b64u(json.dumps({'c': '$', 'p': ['A', 'B'], 'e': [{'d': 'x', 'a': -5, 'w': 0, 'q': [0, 1]}]})),
+                'huge array': '#s=' + b64u(json.dumps({'c': '$', 'p': ['A'] * 500, 'e': []})), 'array not object': '#s=' + b64u('[1,2]')}
+        for label, h in bads.items():
+            bp = ctx.new_page(); bp.on('pageerror', lambda e, l=label: errs3.append(l + ': ' + str(e)))
+            bp.goto(BASE + good + h); bp.wait_for_selector('#sp-msg')
+            msg = bp.inner_text('#sp-msg'); ok_ = 'Starting a new split' in msg and bp.locator('#sp-people li').count() == 0 and '#s=' not in bp.url
+            bp.fill('#sp-name', 'Works'); bp.click('#sp-addp'); ok_ = ok_ and bp.locator('#sp-people li').count() == 1
+            check(f'{vp_name} split: broken link ({label}) gives a message and the page still works', ok_, msg); bp.close()
+        shot(pg, 'split', 'end'); pg.close()
+        check(f'{vp_name} split: no script errors, including from broken links', not errs3, errs3[:3])
+
     # STEP2-SECTIONS-HERE
 
     # ---------- network and errors ----------
@@ -732,6 +812,7 @@ def run_vp(p, vp_name, vp):
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
         'photo': lambda g: photo_smoke(g),
         'free': lambda g: (g.fill('#it-desc-0', 'x') or g.fill('#it-price-0', '10') or True) and '$10.00' in g.inner_text('#invoice'),
+        'split': lambda g: (g.fill('#sp-name', 'Off') or g.click('#sp-addp') or True) and g.locator('#sp-people li').count() == 1,
         'study': lambda g: (g.fill('#fc-notes', 'a - b') or g.click('#fc-make') or True) and g.inner_text('#fc-text') == 'a',
         'cv': lambda g: (g.fill('#cv-name', 'Offline Ana') or True) and g.inner_text('#cv h3') == 'Offline Ana',
         'gpa': lambda g: (g.click('#t-final') or True) and g.inner_text('#f-result') == 'You need 92.0% on the final exam',

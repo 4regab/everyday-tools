@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trip and roommate bill splitter: who owes whom, shareable link</title>
+  <meta name="description" content="Split shared costs for a trip or a flat. Add people and expenses, split equally or by custom amounts, and see the fewest payments to settle up. Share the result with a link.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Trip and roommate bill splitter</h1>
+    <p class="mt-2 text-stone-700">Add the people and what each person paid. The page shows who pays whom with the fewest payments. The whole split lives in the link, so you can share it.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <section class="card mt-6" aria-labelledby="share-h">
+      <h2 id="share-h" class="text-lg font-bold">Share</h2>
+      <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+        <label class="sr-only" for="sp-link">Link to this split</label>
+        <input class="field" id="sp-link" type="text" readonly>
+        <button type="button" class="btn" id="sp-copy">Copy link</button>
+        <button type="button" class="btn-2" id="sp-new">Start new</button>
+      </div>
+      <p class="hint mt-2" id="sp-msg" role="status">Anyone with the link sees the same split and can change their own copy. The link keeps the data after the # sign, which your browser does not send to the website.</p>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="ppl-h">
+      <h2 id="ppl-h" class="text-lg font-bold">1. People</h2>
+      <div class="mt-2 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div><label class="label" for="sp-name">Name</label><input class="field" id="sp-name" type="text" maxlength="30" autocomplete="off"></div>
+        <button type="button" class="btn" id="sp-addp">Add person</button>
+      </div>
+      <div class="mt-3 max-w-xs"><label class="label" for="sp-cur">Currency symbol (you type it)</label><input class="field" id="sp-cur" type="text" maxlength="5" value="$" autocomplete="off"></div>
+      <ul class="mt-3 flex flex-wrap gap-2" id="sp-people" aria-label="People"></ul>
+      <p class="mt-2 text-sm text-red-800" id="sp-pmsg" role="alert" hidden></p>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="exp-h">
+      <h2 id="exp-h" class="text-lg font-bold">2. Expenses</h2>
+      <div class="mt-2 grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="e-desc">What was it for?</label><input class="field" id="e-desc" type="text" maxlength="60" autocomplete="off"></div>
+        <div><label class="label" for="e-amt">Amount</label><input class="field" id="e-amt" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div><label class="label" for="e-payer">Who paid?</label><select class="field" id="e-payer"></select></div>
+        <div><label class="label" for="e-mode">How is it shared?</label>
+          <select class="field" id="e-mode"><option value="eq">Equally between the people I tick</option><option value="cu">Custom amounts for each person</option></select></div>
+      </div>
+      <fieldset class="mt-4" id="e-eq"><legend class="label">Shared by</legend><div class="flex flex-wrap gap-x-4" id="e-eq-list"></div></fieldset>
+      <div class="mt-4" id="e-cu" hidden>
+        <p class="label">Each person's share</p>
+        <div class="grid gap-2 sm:grid-cols-2" id="e-cu-list"></div>
+        <p class="hint mt-2" id="e-left" role="status"></p>
+      </div>
+      <p class="mt-3 text-sm text-red-800" id="e-msg" role="alert" hidden></p>
+      <div class="mt-4"><button type="button" class="btn" id="e-add">Add expense</button></div>
+      <ul class="mt-4 space-y-2" id="sp-exps" aria-label="Expenses"></ul>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="res-h">
+      <h2 id="res-h" class="text-lg font-bold">3. Who pays whom</h2>
+      <ul class="mt-2 space-y-2" id="sp-pay" aria-live="polite"></ul>
+      <h3 class="mt-5 text-base font-bold">Balances</h3>
+      <div class="overflow-x-auto"><table class="mt-1 w-full text-left text-base">
+        <caption class="sr-only">What each person paid, owes and is owed</caption>
+        <thead><tr class="border-b border-stone-400"><th scope="col" class="py-2 pr-3">Person</th><th scope="col" class="py-2 pr-3 text-right">Paid</th><th scope="col" class="py-2 pr-3 text-right">Share</th><th scope="col" class="py-2 text-right">Balance</th></tr></thead>
+        <tbody id="sp-bal"></tbody></table></div>
+      <p class="hint mt-2">A positive balance means the person is owed money. A negative balance means the person owes money.</p>
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">Every amount is counted in cents, so nothing is lost to rounding. When a bill cannot be split evenly, the extra cents go to the first people in the list. A person's balance is what they paid minus their share of every expense. The page then finds the smallest number of payments that settles everyone, and tries every way of grouping people for up to 12 people with a balance. The whole split is saved in the web address after the # sign (as text packed with base64), so the link opens the same split. Nothing is sent to a server. Names and amounts stay in the link only, so anyone who has the link can read it.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>
