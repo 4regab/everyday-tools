@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Date calculators: days between dates, business days, age, countdown</title>
+  <meta name="description" content="Count days between two dates, add or subtract days, count business days, work out an age, or make a countdown you can share with a link. Runs in your browser.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Date and countdown calculators</h1>
+    <p class="mt-2 text-stone-700">Days between dates, add or subtract days, business days, age, and a countdown you can share.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Calculators" id="tablist">
+      <button class="tab" role="tab" id="t-between" aria-controls="p-between" aria-selected="true">Days between</button>
+      <button class="tab" role="tab" id="t-add" aria-controls="p-add" aria-selected="false" tabindex="-1">Add or subtract</button>
+      <button class="tab" role="tab" id="t-business" aria-controls="p-business" aria-selected="false" tabindex="-1">Business days</button>
+      <button class="tab" role="tab" id="t-age" aria-controls="p-age" aria-selected="false" tabindex="-1">Age</button>
+      <button class="tab" role="tab" id="t-countdown" aria-controls="p-countdown" aria-selected="false" tabindex="-1">Countdown</button>
+    </div>
+
+    <section class="card rounded-tl-none" id="p-between" role="tabpanel" aria-labelledby="t-between">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="b-start">Start date</label><input class="field" id="b-start" type="date"></div>
+        <div><label class="label" for="b-end">End date</label><input class="field" id="b-end" type="date"></div>
+      </div>
+      <div class="mt-3 flex items-center gap-2"><input id="b-incl" type="checkbox" class="h-6 w-6"><label for="b-incl">Count the end day too</label></div>
+      <p class="result mt-4" id="b-result" role="status"></p>
+      <p class="hint mt-2" id="b-detail"></p>
+    </section>
+
+    <section class="card rounded-tl-none" id="p-add" role="tabpanel" aria-labelledby="t-add" hidden>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="a-start">Start date</label><input class="field" id="a-start" type="date"></div>
+        <div><label class="label" for="a-dir">Direction</label>
+          <select class="field" id="a-dir"><option value="1">Add</option><option value="-1">Subtract</option></select></div>
+        <div><label class="label" for="a-n">How many</label><input class="field" id="a-n" type="number" min="0" step="1" value="30"></div>
+        <div><label class="label" for="a-unit">Unit</label>
+          <select class="field" id="a-unit"><option value="d">Days</option><option value="w">Weeks</option><option value="m">Months</option><option value="y">Years</option></select></div>
+      </div>
+      <p class="result mt-4" id="a-result" role="status"></p>
+    </section>
+
+    <section class="card rounded-tl-none" id="p-business" role="tabpanel" aria-labelledby="t-business" hidden>
+      <p class="hint">Business days are Monday to Friday. You can list days off (holidays) to skip as well.</p>
+      <div class="mt-3"><label class="label" for="h-list">Days off, one per line, like 2026-12-25 (optional)</label>
+        <textarea class="field" id="h-list" rows="3"></textarea></div>
+      <p class="hint mt-1" id="h-note"></p>
+      <h2 class="mt-5 text-lg font-bold">Count business days</h2>
+      <div class="mt-2 grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="h-start">Start date</label><input class="field" id="h-start" type="date"></div>
+        <div><label class="label" for="h-end">End date</label><input class="field" id="h-end" type="date"></div>
+      </div>
+      <p class="result mt-3" id="h-result" role="status"></p>
+      <p class="hint mt-1">Counts both the start day and the end day.</p>
+      <h2 class="mt-5 text-lg font-bold">Add business days</h2>
+      <div class="mt-2 grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="hh-start">Start date</label><input class="field" id="hh-start" type="date"></div>
+        <div><label class="label" for="hh-n">Business days to add (negative goes back)</label><input class="field" id="hh-n" type="number" step="1" value="10"></div>
+      </div>
+      <p class="result mt-3" id="hh-result" role="status"></p>
+    </section>
+
+    <section class="card rounded-tl-none" id="p-age" role="tabpanel" aria-labelledby="t-age" hidden>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="g-birth">Date of birth</label><input class="field" id="g-birth" type="date"></div>
+        <div><label class="label" for="g-asof">Age on this date</label><input class="field" id="g-asof" type="date"></div>
+      </div>
+      <p class="result mt-4" id="g-result" role="status"></p>
+      <p class="hint mt-2" id="g-detail"></p>
+    </section>
+
+    <section class="card rounded-tl-none" id="p-countdown" role="tabpanel" aria-labelledby="t-countdown" hidden>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="c-name">What are you counting down to?</label><input class="field" id="c-name" type="text" maxlength="80" autocomplete="off"></div>
+        <div><label class="label" for="c-when">Date and time</label><input class="field" id="c-when" type="datetime-local"></div>
+      </div>
+      <div class="mt-3 flex items-center gap-2"><input id="c-z" type="checkbox" class="h-6 w-6"><label for="c-z">Same moment everywhere (otherwise it is this clock time wherever the link is opened)</label></div>
+      <h2 class="mt-5 text-xl font-bold" id="c-title"></h2>
+      <div class="mt-2 grid grid-cols-4 gap-2 text-center" role="timer" aria-label="Time left">
+        <div class="rounded-lg border border-stone-300 bg-stone-50 p-1"><div class="text-2xl font-bold sm:text-3xl" id="c-d">0</div><div class="text-sm text-stone-700">days</div></div>
+        <div class="rounded-lg border border-stone-300 bg-stone-50 p-1"><div class="text-2xl font-bold sm:text-3xl" id="c-h">0</div><div class="text-sm text-stone-700">hours</div></div>
+        <div class="rounded-lg border border-stone-300 bg-stone-50 p-1"><div class="text-2xl font-bold sm:text-3xl" id="c-m">0</div><div class="text-sm text-stone-700">minutes</div></div>
+        <div class="rounded-lg border border-stone-300 bg-stone-50 p-1"><div class="text-2xl font-bold sm:text-3xl" id="c-s">0</div><div class="text-sm text-stone-700">seconds</div></div>
+      </div>
+      <p class="hint mt-2" id="c-status"></p>
+      <div class="mt-4"><label class="label" for="c-link">Share this link</label>
+        <div class="flex flex-col gap-2 sm:flex-row"><input class="field" id="c-link" type="text" readonly><button type="button" class="btn" id="c-copy">Copy link</button></div></div>
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">Dates are counted as whole calendar days, so clock changes in spring and autumn do not shift the answer. The countdown saves its name and time in the part of the web address after the # sign. That part stays in your browser and is not sent to the site, so the link works for anyone you share it with. Business days only know about weekends and the days off you list, not public holidays.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cheat sheets: Excel, Git, regex, SQL, Linux with copy buttons</title>
+  <meta name="description" content="Quick cheat sheets for Excel formulas, Git commands, regular expressions, SQL and Linux commands. Copy any line with one tap. The regex sheet has a live tester.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Cheat sheets</h1>
+    <p class="mt-2 text-stone-700">Quick reference for Excel, Git, regex, SQL and Linux. Tap Copy next to any line.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Sheets" id="tablist"></div>
+    <div id="panels"></div>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">Pick a sheet, search it if you like, and press Copy to put a line on your clipboard. The regex tester runs your pattern on the text you type and highlights each match. It runs on your device, and a very heavy pattern can make the page slow. Reload the page if that happens.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="sheets.js" defer></script>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>

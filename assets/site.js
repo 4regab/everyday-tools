@@ -1,0 +1,129 @@
+/* Shared page shell and small helpers.
+   The site name lives in ONE place: tools.json -> site.name.
+   All text from users or data goes onto the page with textContent (never as raw HTML). */
+(function () {
+  'use strict';
+  const root = document.body.dataset.root || '';
+  const ET = (window.ET = { root });
+
+  // Make an element. attrs: class, text, or any attribute. kids: nodes or strings (strings become text nodes).
+  ET.el = function (tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'text') e.textContent = v;
+      else if (k === 'class') e.className = v;
+      else e.setAttribute(k, v);
+    }
+    for (const c of kids) e.append(c);
+    return e;
+  };
+
+  // Polite screen-reader announcements.
+  const live = ET.el('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status' });
+  document.body.append(live);
+  ET.say = (msg) => {
+    live.textContent = '';
+    setTimeout(() => (live.textContent = msg), 50);
+  };
+
+  // Copy text. Falls back to a hidden textarea if the clipboard API is blocked.
+  ET.copy = async function (text, btn) {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch (e) {
+      const t = ET.el('textarea', { 'aria-hidden': 'true', tabindex: '-1' });
+      t.value = text;
+      t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.append(t);
+      t.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      t.remove();
+    }
+    if (btn) {
+      if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+      btn.textContent = ok ? 'Copied' : 'Copy failed';
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => (btn.textContent = btn.dataset.label), 1500);
+    }
+    ET.say(ok ? 'Copied' : 'Copy failed');
+    return ok;
+  };
+
+  // Download a Blob as a file.
+  ET.download = function (blob, name) {
+    const a = ET.el('a', { download: name });
+    a.href = URL.createObjectURL(blob);
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  // Tabs. listEl holds buttons with role=tab and aria-controls=<panel id>. Left/Right/Home/End keys move.
+  // opts.onChange(id) runs after a tab is shown.
+  ET.tabs = function (listEl, opts) {
+    const tabs = [...listEl.querySelectorAll('[role=tab]')];
+    const panelOf = (t) => document.getElementById(t.getAttribute('aria-controls'));
+    function show(t, focus) {
+      for (const x of tabs) {
+        const on = x === t;
+        x.setAttribute('aria-selected', on ? 'true' : 'false');
+        x.tabIndex = on ? 0 : -1;
+        panelOf(x).hidden = !on;
+      }
+      if (focus) t.focus();
+      if (opts && opts.onChange) opts.onChange(t.getAttribute('aria-controls'));
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t, false));
+      t.addEventListener('keydown', (e) => {
+        const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (k === undefined) return;
+        e.preventDefault();
+        show(tabs[(k + tabs.length) % tabs.length], true);
+      });
+    });
+    return { show: (id) => { const t = tabs.find((x) => x.getAttribute('aria-controls') === id); if (t) show(t, false); return !!t; } };
+  };
+
+  // Page shell: header and footer, built from tools.json.
+  ET.ready = fetch(root + 'tools.json')
+    .then((r) => r.json())
+    .then((data) => {
+      ET.data = data;
+      const name = data.site.name;
+      const pageTitle = document.title;
+      document.title = pageTitle + ' | ' + name;
+
+      const header = document.getElementById('site-header');
+      if (header) {
+        header.className = 'border-b border-stone-300 bg-white';
+        header.append(
+          ET.el('div', { class: 'mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3' },
+            ET.el('a', { href: root + 'index.html', class: 'min-h-11 py-2 text-xl font-bold text-teal-800', text: name }),
+            ET.el('a', { href: root + 'index.html#tools', class: 'min-h-11 py-2 text-base font-semibold text-stone-800 underline', text: 'All tools' })));
+      }
+
+      const footer = document.getElementById('site-footer');
+      if (footer) {
+        footer.className = 'mt-12 border-t border-stone-300 bg-white';
+        footer.append(
+          ET.el('div', { class: 'mx-auto max-w-5xl space-y-2 px-4 py-6 text-sm text-stone-700' },
+            ET.el('p', { class: 'text-base font-semibold text-stone-900', text: 'Your files and text never leave your device.' }),
+            ET.el('p', { text: 'Every tool runs in your browser. This site is hosted on GitHub Pages, which sees normal page requests.' }),
+            ET.el('p', {},
+              ET.el('a', { href: root + 'licenses/index.html', class: 'inline-block min-h-11 py-2 underline', text: 'Third-party licenses' }))));
+      }
+      document.dispatchEvent(new Event('et-ready'));
+      return data;
+    })
+    .catch(() => {
+      const m = document.getElementById('main');
+      if (m) m.prepend(ET.el('p', { class: 'card text-red-800', role: 'alert', text: 'Could not load tools.json. Open this site from a web address, not from a file.' }));
+    });
+
+  // Offline copy: a tiny service worker keeps pages you have opened.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(root + 'sw.js').catch(() => {});
+})();

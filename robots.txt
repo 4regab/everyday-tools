@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://4regab.github.io/everyday-tools/sitemap.xml

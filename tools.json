@@ -1,0 +1,26 @@
+{
+  "site": {
+    "name": "Everyday Tools",
+    "tagline": "Small free tools that run in your browser. No sign-up.",
+    "baseUrl": "https://4regab.github.io/everyday-tools/"
+  },
+  "tools": [
+    { "n": 1, "slug": "cooking-converter", "title": "Cooking converter", "blurb": "Cups to grams by ingredient, oven temperatures, and recipe scaling.", "keywords": "cups grams tablespoon ml flour sugar butter oven celsius fahrenheit gas mark scale recipe baking", "status": "ready" },
+    { "n": 2, "slug": "qr-code-maker", "title": "Styled QR codes", "blurb": "Make QR codes for links, text, Wi-Fi and contact cards. Pick colors and download PNG or SVG.", "keywords": "qr code wifi vcard contact link png svg", "status": "ready" },
+    { "n": 3, "slug": "date-calculators", "title": "Date and countdown calculators", "blurb": "Days between dates, add or subtract days, business days, age, and a countdown you can share.", "keywords": "date days between business days age birthday countdown timer weekday", "status": "ready" },
+    { "n": 4, "slug": "designer-helpers", "title": "Designer helpers", "blurb": "Check color contrast, pull a palette from a photo, and build a CSS gradient.", "keywords": "wcag contrast color palette photo gradient css hex", "status": "ready" },
+    { "n": 5, "slug": "cheat-sheets", "title": "Cheat sheets", "blurb": "Quick reference for Excel, Git, regex, SQL and Linux, with copy buttons and a regex tester.", "keywords": "excel git regex sql linux commands formulas reference cheatsheet", "status": "ready" },
+    { "n": 6, "slug": "photo-size-fixer", "title": "Photo and file size fixer", "blurb": "Shrink a photo to a target file size and crop to common ID photo sizes.", "keywords": "photo passport visa resize compress kb pdf", "status": "soon" },
+    { "n": 7, "slug": "printables", "title": "Printables generator", "blurb": "Graph paper, lined paper, music staff, planners and certificates to print.", "keywords": "printable graph paper lined planner certificate", "status": "soon" },
+    { "n": 8, "slug": "gpa-calculator", "title": "Grade and GPA calculator", "blurb": "Work out your GPA and what you need on the final exam.", "keywords": "grade gpa final exam school college", "status": "soon" },
+    { "n": 9, "slug": "freelancer-kit", "title": "Freelancer kit", "blurb": "Make an invoice and work out your hourly rate.", "keywords": "invoice hourly rate freelance", "status": "soon" },
+    { "n": 10, "slug": "cv-builder", "title": "CV builder", "blurb": "Plain CV templates that work with job application systems. Save as PDF.", "keywords": "cv resume ats pdf template", "status": "soon" },
+    { "n": 11, "slug": "study-kit", "title": "Study kit", "blurb": "Flashcards from your notes, an exam planner and a focus timer.", "keywords": "flashcards exam planner pomodoro study timer", "status": "soon" },
+    { "n": 12, "slug": "bill-splitter", "title": "Trip and roommate bill splitter", "blurb": "Split shared costs and see who pays whom. Share it with a link.", "keywords": "split bill trip roommate expenses", "status": "soon" },
+    { "n": 13, "slug": "text-to-diagram", "title": "Text to diagram", "blurb": "Turn plain text into flowcharts, sequence diagrams and ER diagrams.", "keywords": "diagram flowchart sequence erd mermaid", "status": "soon" },
+    { "n": 14, "slug": "photo-to-text", "title": "Photo to text", "blurb": "Read text from a picture, on your own device.", "keywords": "ocr text image scan", "status": "soon" },
+    { "n": 15, "slug": "screenshot-beautifier", "title": "Screenshot beautifier", "blurb": "Put a screenshot on a clean background with a frame and shadow.", "keywords": "screenshot mockup background frame", "status": "soon" },
+    { "n": 16, "slug": "audio-tools", "title": "Audio tools", "blurb": "Trim audio, pull audio from video, and record your voice.", "keywords": "audio trim record voice wav extract", "status": "soon" },
+    { "n": 17, "slug": "privacy-checker", "title": "Privacy checker", "blurb": "See and remove hidden photo details, and test a password offline.", "keywords": "privacy exif metadata password strength", "status": "soon" }
+  ]
+}

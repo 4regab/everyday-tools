@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Styled QR code maker: link, text, Wi-Fi, contact card</title>
+  <meta name="description" content="Make a QR code for a link, text, Wi-Fi network or contact card. Choose colors, size and shape, then download it as PNG or SVG. It all happens in your browser.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Styled QR codes</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Make a QR code for a link, some text, a Wi-Fi network or a contact card. Pick colors, shape and size, then download it.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+      <div>
+        <div class="flex flex-wrap gap-1" role="tablist" aria-label="What the code holds" id="tablist">
+          <button class="tab" role="tab" id="t-link" aria-controls="p-link" aria-selected="true">Link</button>
+          <button class="tab" role="tab" id="t-text" aria-controls="p-text" aria-selected="false" tabindex="-1">Text</button>
+          <button class="tab" role="tab" id="t-wifi" aria-controls="p-wifi" aria-selected="false" tabindex="-1">Wi-Fi</button>
+          <button class="tab" role="tab" id="t-card" aria-controls="p-card" aria-selected="false" tabindex="-1">Contact</button>
+        </div>
+        <div class="card rounded-tl-none">
+          <div id="p-link" role="tabpanel" aria-labelledby="t-link">
+            <label class="label" for="link">Web address</label>
+            <input class="field" id="link" type="text" inputmode="url" autocomplete="off" value="https://example.com" placeholder="example.com">
+          </div>
+          <div id="p-text" role="tabpanel" aria-labelledby="t-text" hidden>
+            <label class="label" for="text">Text</label>
+            <textarea class="field" id="text" rows="4" placeholder="Any words, numbers or notes"></textarea>
+          </div>
+          <div id="p-wifi" role="tabpanel" aria-labelledby="t-wifi" hidden class="space-y-4">
+            <div><label class="label" for="ssid">Network name</label>
+              <input class="field" id="ssid" type="text" autocomplete="off"></div>
+            <div><label class="label" for="wpass">Password</label>
+              <input class="field" id="wpass" type="text" autocomplete="off"></div>
+            <div><label class="label" for="wsec">Security</label>
+              <select class="field" id="wsec">
+                <option value="WPA">WPA or WPA2 or WPA3</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">None (open network)</option>
+              </select></div>
+            <div class="flex items-center gap-2"><input id="whidden" type="checkbox" class="h-6 w-6"><label for="whidden" class="text-base">Hidden network</label></div>
+          </div>
+          <div id="p-card" role="tabpanel" aria-labelledby="t-card" hidden class="grid gap-4 sm:grid-cols-2">
+            <div><label class="label" for="c-first">First name</label><input class="field" id="c-first" type="text" autocomplete="off"></div>
+            <div><label class="label" for="c-last">Last name</label><input class="field" id="c-last" type="text" autocomplete="off"></div>
+            <div><label class="label" for="c-org">Company</label><input class="field" id="c-org" type="text" autocomplete="off"></div>
+            <div><label class="label" for="c-tel">Phone</label><input class="field" id="c-tel" type="tel" autocomplete="off"></div>
+            <div><label class="label" for="c-mail">Email</label><input class="field" id="c-mail" type="email" autocomplete="off"></div>
+            <div><label class="label" for="c-url">Website</label><input class="field" id="c-url" type="text" inputmode="url" autocomplete="off"></div>
+          </div>
+        </div>
+
+        <fieldset class="card mt-4">
+          <legend class="px-2 text-lg font-bold">Style</legend>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div><label class="label" for="fg">Code color</label><input class="field p-1" id="fg" type="color" value="#0f172a"></div>
+            <div><label class="label" for="bg">Background color</label><input class="field p-1" id="bg" type="color" value="#ffffff"></div>
+            <div><label class="label" for="shape">Shape</label>
+              <select class="field" id="shape">
+                <option value="square">Square</option>
+                <option value="rounded">Rounded</option>
+                <option value="dots">Dots</option>
+              </select></div>
+            <div><label class="label" for="ecc">Error correction</label>
+              <select class="field" id="ecc">
+                <option value="LOW">Low (7%)</option>
+                <option value="MEDIUM" selected>Medium (15%)</option>
+                <option value="QUARTILE">Quartile (25%)</option>
+                <option value="HIGH">High (30%)</option>
+              </select></div>
+            <div><label class="label" for="size">Size in pixels</label>
+              <input class="field" id="size" type="number" min="128" max="2048" step="32" value="512"></div>
+            <div><label class="label" for="border">Blank border (squares)</label>
+              <input class="field" id="border" type="number" min="0" max="10" step="1" value="4"></div>
+          </div>
+          <p class="hint mt-3">Higher error correction makes the code denser but easier to scan when it is dirty or small. Keep a dark code on a light background for the best scanning.</p>
+        </fieldset>
+      </div>
+
+      <div>
+        <div class="card flex flex-col items-center">
+          <p id="msg" class="hint mb-3 w-full" role="status"></p>
+          <canvas id="canvas" width="256" height="256" class="h-auto w-full max-w-sm border border-stone-300" role="img" aria-label="Your QR code"></canvas>
+          <p id="info" class="hint mt-3"></p>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <button type="button" class="btn" id="dl-png">Download PNG</button>
+            <button type="button" class="btn-2" id="dl-svg">Download SVG</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 max-w-3xl text-stone-700">The page turns your text into a grid of black and white squares using a small open-source QR library that is stored on this site. It draws the grid on your screen and builds the PNG and SVG files on your device. Nothing you type is sent anywhere. Always scan the finished code with your own phone before you print it. Very long text makes a dense code that is hard to scan.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../vendor/qrcodegen/qrcodegen.js" defer></script>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>
