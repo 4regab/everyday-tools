@@ -998,7 +998,7 @@ def run_vp(p, vp_name, vp):
         pg.set_input_files('#ph-file', FX + '/photo.heic'); pg.wait_for_function("document.getElementById('ph-msg').textContent.includes('HEIC')"); check(f'{vp_name} privacy: HEIC gets a clear message', 'HEIC' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg'))
         # damaged JPEG: keeps the first bytes only
         bad = f'{OUT}/downloads/damaged.jpg'; open(bad, 'wb').write(open(FX3 + '/gps.jpg', 'rb').read()[:300])
-        pg.set_input_files('#ph-file', bad); check(f'{vp_name} privacy: a cut-off JPEG gives a message, no script error', 'could not be read' in pg.inner_text('#ph-msg') or 'No hidden' in pg.inner_text('#ph-msg') or 'Hidden' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg')); os.remove(bad)
+        pg.set_input_files('#ph-file', bad); pg.wait_for_timeout(600); check(f'{vp_name} privacy: a cut-off JPEG gives a message, no script error', 'could not be read' in pg.inner_text('#ph-msg') or 'No hidden' in pg.inner_text('#ph-msg') or 'Hidden' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg')); os.remove(bad)
         # password
         pg.click('#t-pass')
         check(f'{vp_name} privacy: password page says it cannot check leaks and nothing leaves the device', 'cannot check whether your password has leaked' in pg.inner_text('#p-pass') and 'never leaves your device' in pg.inner_text('#p-pass'))
