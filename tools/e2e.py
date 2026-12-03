@@ -382,7 +382,7 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} photo: PNG under 400 KB (only picture size changes)', os.path.getsize(f) <= 400 * 1024 and im.format == 'PNG', (os.path.getsize(f), im.format))
         pg.fill('#img-kb', 'abc'); pg.click('#img-go'); check(f'{vp_name} photo: letters in the target give a message', 'Use digits only' in pg.inner_text('#img-msg'))
         pg.fill('#img-kb', '1'); pg.click('#img-go'); check(f'{vp_name} photo: a target out of range gives a message', 'Type a target' in pg.inner_text('#img-msg'))
-        pg.set_input_files('#img-file', FX + '/photo.heic'); check(f'{vp_name} photo: HEIC photo gets a clear message to export JPEG', 'HEIC' in pg.inner_text('#img-msg') and 'JPEG' in pg.inner_text('#img-msg') and pg.is_disabled('#img-go'), pg.inner_text('#img-msg'))
+        pg.set_input_files('#img-file', FX + '/photo.heic'); pg.wait_for_function("document.getElementById('img-msg').textContent.includes('HEIC')"); check(f'{vp_name} photo: HEIC photo gets a clear message to export JPEG', 'HEIC' in pg.inner_text('#img-msg') and 'JPEG' in pg.inner_text('#img-msg') and pg.is_disabled('#img-go'), pg.inner_text('#img-msg'))
         pg.set_input_files('#img-file', FX + '/notpdf.pdf'); check(f'{vp_name} photo: a non-image file gets a message', 'not supported' in pg.inner_text('#img-msg'), pg.inner_text('#img-msg'))
 
         # ID photo: every preset exports the exact pixel size (expected values worked out by hand from mm at 300 dpi)
@@ -869,7 +869,7 @@ def run_vp(p, vp_name, vp):
         pg.fill('#out', text + ' edited')
         f = download_to(pg, '#dl', f'{vp_name}-ocr.txt'); check(f'{vp_name} ocr: Download .txt saves the edited text', open(f, encoding='utf-8').read() == text + ' edited')
         pg.set_input_files('#file', FX + '/notpdf.pdf'); check(f'{vp_name} ocr: a non-image file gets a message', 'not supported' in pg.inner_text('#msg') and pg.is_disabled('#go'), pg.inner_text('#msg'))
-        pg.set_input_files('#file', FX + '/photo.heic'); check(f'{vp_name} ocr: HEIC gets a clear message', 'HEIC' in pg.inner_text('#msg'), pg.inner_text('#msg'))
+        pg.set_input_files('#file', FX + '/photo.heic'); pg.wait_for_function("document.getElementById('msg').textContent.includes('HEIC')"); check(f'{vp_name} ocr: HEIC gets a clear message', 'HEIC' in pg.inner_text('#msg'), pg.inner_text('#msg'))
         big = f'{OUT}/downloads/big-4000x3000.png'; Image.new('RGB', (4000, 3000), 'white').save(big)
         pg.set_input_files('#file', big); pg.wait_for_function("!document.getElementById('go').disabled")
         check(f'{vp_name} ocr: a 4000 x 3000 picture is scaled down to 2000 x 1500 before reading', 'scaled down to 2000 x 1500' in pg.inner_text('#msg'), pg.inner_text('#msg'))
@@ -992,7 +992,7 @@ def run_vp(p, vp_name, vp):
         pg.set_input_files('#ph-file', FX3 + '/plain.jpg'); pg.wait_for_function("document.getElementById('ph-msg').textContent.startsWith('No hidden details')")
         check(f'{vp_name} privacy: a JPEG with nothing hidden says so', True)
         pg.set_input_files('#ph-file', FX + '/notpdf.pdf'); check(f'{vp_name} privacy: a non-photo file gets a plain message', 'not a JPEG, PNG or WebP' in pg.inner_text('#ph-msg') and pg.is_hidden('#ph-before'), pg.inner_text('#ph-msg'))
-        pg.set_input_files('#ph-file', FX + '/photo.heic'); check(f'{vp_name} privacy: HEIC gets a clear message', 'HEIC' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg'))
+        pg.set_input_files('#ph-file', FX + '/photo.heic'); pg.wait_for_function("document.getElementById('ph-msg').textContent.includes('HEIC')"); check(f'{vp_name} privacy: HEIC gets a clear message', 'HEIC' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg'))
         # damaged JPEG: keeps the first bytes only
         bad = f'{OUT}/downloads/damaged.jpg'; open(bad, 'wb').write(open(FX3 + '/gps.jpg', 'rb').read()[:300])
         pg.set_input_files('#ph-file', bad); check(f'{vp_name} privacy: a cut-off JPEG gives a message, no script error', 'could not be read' in pg.inner_text('#ph-msg') or 'No hidden' in pg.inner_text('#ph-msg') or 'Hidden' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg')); os.remove(bad)
@@ -1289,7 +1289,7 @@ def run_vp(p, vp_name, vp):
         T('privacy checker: a note says opening the map link sends the location to OpenStreetMap', map_note)
 
         sw = ctx.request.get(BASE + 'sw.js').text()
-        check(f'{vp_name} fix1 service worker cache version is v4 or newer', 'everyday-tools-v4' in sw or 'everyday-tools-v5' in sw)
+        check(f'{vp_name} fix1 service worker cache version is v4 or newer', 'everyday-tools-v4' in sw or 'everyday-tools-v5' in sw or 'everyday-tools-v6' in sw)
         check(f'{vp_name} fix1 no script errors on the fix pages', not errs1, errs1[:4])
 
     # ---------- fix round 2: one test per finding (set ONLY=fix2 to run just these; each fails on commit 0acf735) ----------
@@ -1479,11 +1479,17 @@ def run_vp(p, vp_name, vp):
             return g
 
         def T3(name, fn):
+            if os.environ.get('FIX3_ONLY') and name.split()[0] not in os.environ['FIX3_ONLY'].split(','): return   # FIX3_ONLY=4,5 runs only the tests of those items
+            import signal
+            def _late(*a): raise TimeoutError('this test took more than 80 seconds')   # a test that waits for something that never comes ends as a FAIL
+            signal.signal(signal.SIGALRM, _late); signal.alarm(80)
             try:
                 r = fn()
                 check(f'{vp_name} fix3 {name}', r is True or (isinstance(r, tuple) and r[0]), r if not r is True else '')
             except Exception as e:
                 check(f'{vp_name} fix3 {name}', False, str(e)[:200])
+            finally:
+                signal.alarm(0)
 
         SHOWN = "s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }"
 
@@ -1621,7 +1627,7 @@ def run_vp(p, vp_name, vp):
             bad = []
             for name, path, tab, inp, out in HTOOLS:
                 for fn in ['real.heic', 'heic-named-as.jpg']:
-                    g = fresh3(path, tab); g.set_input_files(inp, FX3F + '/' + fn); g.wait_for_function("([s, w]) => document.querySelector(s).textContent.trim() !== '' && document.querySelector(s).textContent !== w", arg=[out, 'Choose a photo to start.'], timeout=8000)
+                    g = fresh3(path, tab); g.set_input_files(inp, FX3F + '/' + fn); g.wait_for_function("s => { const t = document.querySelector(s).textContent.trim(); return t !== '' && !t.startsWith('Choose a'); }", arg=out, timeout=8000)
                     m = g.inner_text(out); g.close()
                     if m != HEIC: bad.append((name, fn, m[:90]))
             return (not bad, bad[:3])
