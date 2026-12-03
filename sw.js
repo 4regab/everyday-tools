@@ -1,8 +1,21 @@
 /* Offline copy. Network first, so updates show up; falls back to the saved copy when offline.
    Only same-host GET requests are saved. Bump CACHE to drop old copies. */
-const CACHE = 'everyday-tools-v1';
+const CACHE = 'everyday-tools-v2';
 
-self.addEventListener('install', (e) => self.skipWaiting());
+// Step 2 pages and their libraries are saved on install, so they work offline even before first use.
+// Step 1 pages are saved when first opened. Missing files are skipped, not fatal.
+const PRECACHE = [
+  'tools/photo-size-fixer/', 'tools/photo-size-fixer/index.html', 'tools/photo-size-fixer/tool.js', 'tools/photo-size-fixer/crop.js', 'tools/photo-size-fixer/pdf.js',
+  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/pdf-lib/pdf-lib.min.js',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(PRECACHE.map((u) => c.add(u).catch(() => {}))))
+      .then(() => self.skipWaiting())
+  );
+});
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     caches.keys()

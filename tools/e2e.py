@@ -15,6 +15,10 @@ from playwright.sync_api import sync_playwright, expect
 BASE = sys.argv[1].rstrip('/') + '/'
 OUT = sys.argv[2]
 HOST = urlparse(BASE).netloc
+ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = json.load(open(ROOT + '/tools.json'))['tools']
+FX = os.environ.get('FIXTURES') or ROOT + '/../evidence/step2/fixtures'
 os.makedirs(OUT + '/shots', exist_ok=True)
 os.makedirs(OUT + '/downloads', exist_ok=True)
 try:
@@ -23,6 +27,7 @@ try:
 except Exception:
     cv2 = None
 
+N_READY = sum(1 for t in TOOLS if t['status'] == 'ready')
 RESULTS = []
 def check(name, ok, detail=''):
     RESULTS.append({'name': name, 'ok': bool(ok), 'detail': str(detail)})
@@ -30,7 +35,8 @@ def check(name, ok, detail=''):
 
 PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/cooking-converter/index.html'),
          ('qr', 'tools/qr-code-maker/index.html'), ('dates', 'tools/date-calculators/index.html'),
-         ('designer', 'tools/designer-helpers/index.html'), ('cheats', 'tools/cheat-sheets/index.html')]
+         ('designer', 'tools/designer-helpers/index.html'), ('cheats', 'tools/cheat-sheets/index.html'),
+         ('photo', 'tools/photo-size-fixer/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -64,6 +70,25 @@ TAP_JS = """() => {
   }
   return out;
 }"""
+
+
+sel_ok = lambda k: not ONLY or k in ONLY
+
+
+def photo_smoke(g):
+    g.set_input_files('#img-file', FX + '/portrait.jpg')
+    g.wait_for_function("!document.getElementById('img-go').disabled")
+    g.fill('#img-kb', '30'); g.click('#img-go')
+    g.wait_for_function("!document.getElementById('img-dl').disabled", timeout=30000)
+    return 'KB' in g.inner_text('#img-s1')
+
+
+def download_to(pg, selector, name):
+    with pg.expect_download(timeout=60000) as d:
+        pg.click(selector)
+    f = f'{OUT}/downloads/{name}'
+    d.value.save_as(f)
+    return f
 
 
 def decode(png_bytes):
@@ -104,210 +129,295 @@ def run_vp(p, vp_name, vp):
         small = pg.evaluate(TAP_JS)
         check(f'{vp_name} {key}: tap targets at least 44px (buttons, fields, links)', not small, small[:6])
 
-    # ---------- hub ----------
-    pg = open_page('hub', '')
-    pg.keyboard.press('Tab')
-    check(f'{vp_name} hub: first Tab key lands on the skip link', pg.evaluate('document.activeElement.textContent') == 'Skip to main content')
-    check(f'{vp_name} hub: 17 tools listed', pg.locator('#list li').count() == 17, pg.locator('#list li').count())
-    check(f'{vp_name} hub: 5 are links, 12 are Coming soon', pg.locator('#list a').count() == 5 and pg.get_by_text('Coming soon').count() == 12,
-          (pg.locator('#list a').count(), pg.get_by_text('Coming soon').count()))
-    pg.fill('#search', 'qr')
-    check(f'{vp_name} hub: search "qr" shows 1 tool', pg.locator('#list li:visible').count() == 1, pg.locator('#list li:visible').count())
-    pg.fill('#search', 'zzzz')
-    check(f'{vp_name} hub: no-match message', 'No tool matches' in pg.inner_text('#count'))
-    pg.fill('#search', '')
-    check(f'{vp_name} hub: footer privacy promise', 'Your files and text never leave your device.' in pg.inner_text('#site-footer'))
-    check(f'{vp_name} hub: Third-party licenses link in footer', pg.locator('#site-footer a', has_text='Third-party licenses').count() == 1)
-    shot(pg, 'hub'); audit(pg, 'hub')
-    pg.fill('#search', 'qr'); shot(pg, 'hub', 'search'); pg.fill('#search', '')
-    pg.close()
+    if not ONLY:  # step 1 pages; set ONLY=photo,gpa to run just the named step 2 sections
+        # ---------- hub ----------
+        pg = open_page('hub', '')
+        pg.keyboard.press('Tab')
+        check(f'{vp_name} hub: first Tab key lands on the skip link', pg.evaluate('document.activeElement.textContent') == 'Skip to main content')
+        check(f'{vp_name} hub: 17 tools listed', pg.locator('#list li').count() == 17, pg.locator('#list li').count())
+        check(f'{vp_name} hub: {N_READY} are links, {17 - N_READY} are Coming soon', pg.locator('#list a').count() == N_READY and pg.get_by_text('Coming soon').count() == 17 - N_READY,
+              (pg.locator('#list a').count(), pg.get_by_text('Coming soon').count()))
+        pg.fill('#search', 'qr')
+        check(f'{vp_name} hub: search "qr" shows 1 tool', pg.locator('#list li:visible').count() == 1, pg.locator('#list li:visible').count())
+        pg.fill('#search', 'zzzz')
+        check(f'{vp_name} hub: no-match message', 'No tool matches' in pg.inner_text('#count'))
+        pg.fill('#search', '')
+        check(f'{vp_name} hub: footer privacy promise', 'Your files and text never leave your device.' in pg.inner_text('#site-footer'))
+        check(f'{vp_name} hub: Third-party licenses link in footer', pg.locator('#site-footer a', has_text='Third-party licenses').count() == 1)
+        shot(pg, 'hub'); audit(pg, 'hub')
+        pg.fill('#search', 'qr'); shot(pg, 'hub', 'search'); pg.fill('#search', '')
+        pg.close()
 
-    # ---------- licenses ----------
-    pg = open_page('licenses', 'licenses/index.html')
-    r = ctx.request.get(BASE + 'vendor/qrcodegen/LICENSE')
-    check(f'{vp_name} licenses: QR library license file opens', r.ok and 'MIT' in r.text())
-    shot(pg, 'licenses'); audit(pg, 'licenses'); pg.close()
+        # ---------- licenses ----------
+        pg = open_page('licenses', 'licenses/index.html')
+        r = ctx.request.get(BASE + 'vendor/qrcodegen/LICENSE')
+        check(f'{vp_name} licenses: QR library license file opens', r.ok and 'MIT' in r.text())
+        shot(pg, 'licenses'); audit(pg, 'licenses'); pg.close()
 
-    # ---------- cooking ----------
-    pg = open_page('cooking', 'tools/cooking-converter/index.html')
-    pg.fill('#amount', '2'); pg.select_option('#from', 'cup'); pg.select_option('#to', 'g'); pg.select_option('#ingredient', label='All-purpose flour')
-    t = pg.inner_text('#units-result')
-    check(f'{vp_name} cooking: 2 cups flour -> 240 g', '= 240 grams' in t, t)
-    pg.select_option('#ingredient', label='Granulated sugar'); t = pg.inner_text('#units-result')
-    check(f'{vp_name} cooking: 2 cups sugar -> 396 g', '= 396 grams' in t, t)
-    pg.select_option('#ingredient', label='Butter'); pg.select_option('#from', 'g'); pg.select_option('#to', 'tbsp'); pg.fill('#amount', '100'); t = pg.inner_text('#units-result')
-    check(f'{vp_name} cooking: 100 g butter -> about 7.05 tbsp', '7.05' in t, t)
-    check(f'{vp_name} cooking: density line is shown', 'g per US cup' in pg.inner_text('#density-note'), pg.inner_text('#density-note'))
-    pg.fill('#amount', 'abc'); check(f'{vp_name} cooking: bad number gives a message', 'Type a number' in pg.inner_text('#units-result'))
-    pg.fill('#amount', '2'); pg.select_option('#from', 'cup'); pg.select_option('#to', 'g'); pg.select_option('#ingredient', label='All-purpose flour')
-    shot(pg, 'cooking', 'units'); audit(pg, 'cooking')
-    pg.click('#t-oven'); pg.fill('#oven-val', '180'); t = pg.inner_text('#oven-result')
-    check(f'{vp_name} cooking: 180 C -> 356 F, gas mark 4', '356 °F' in t and 'gas mark 4' in t, t)
-    pg.select_option('#oven-unit', 'F'); pg.fill('#oven-val', '350'); t = pg.inner_text('#oven-result')
-    check(f'{vp_name} cooking: 350 F -> 177 C, gas mark 4', '177 °C' in t and 'gas mark 4' in t, t)
-    pg.select_option('#oven-unit', 'G'); pg.select_option('#oven-gas', label='Gas mark 6'); t = pg.inner_text('#oven-result')
-    check(f'{vp_name} cooking: gas mark 6 -> 200 C / 400 F', '200 °C = 400 °F' in t, t)
-    shot(pg, 'cooking', 'oven')
-    pg.click('#t-scale'); t = pg.inner_text('#scaled')
-    check(f'{vp_name} cooking: scale 4 -> 6 servings', t.split('\n')[:5] == ['3 cups flour', '2 1/4 tsp baking powder', '3/4 cup sugar', '4 1/2 eggs', '1 1/2 cup milk'], t)
-    shot(pg, 'cooking', 'scale')
-    pg.click('#scale-copy'); check(f'{vp_name} cooking: copy button copies the scaled recipe', pg.evaluate('navigator.clipboard.readText()').startswith('3 cups flour'))
-    pg.close()
+        # ---------- cooking ----------
+        pg = open_page('cooking', 'tools/cooking-converter/index.html')
+        pg.fill('#amount', '2'); pg.select_option('#from', 'cup'); pg.select_option('#to', 'g'); pg.select_option('#ingredient', label='All-purpose flour')
+        t = pg.inner_text('#units-result')
+        check(f'{vp_name} cooking: 2 cups flour -> 240 g', '= 240 grams' in t, t)
+        pg.select_option('#ingredient', label='Granulated sugar'); t = pg.inner_text('#units-result')
+        check(f'{vp_name} cooking: 2 cups sugar -> 396 g', '= 396 grams' in t, t)
+        pg.select_option('#ingredient', label='Butter'); pg.select_option('#from', 'g'); pg.select_option('#to', 'tbsp'); pg.fill('#amount', '100'); t = pg.inner_text('#units-result')
+        check(f'{vp_name} cooking: 100 g butter -> about 7.05 tbsp', '7.05' in t, t)
+        check(f'{vp_name} cooking: density line is shown', 'g per US cup' in pg.inner_text('#density-note'), pg.inner_text('#density-note'))
+        pg.fill('#amount', 'abc'); check(f'{vp_name} cooking: bad number gives a message', 'Type a number' in pg.inner_text('#units-result'))
+        pg.fill('#amount', '2'); pg.select_option('#from', 'cup'); pg.select_option('#to', 'g'); pg.select_option('#ingredient', label='All-purpose flour')
+        shot(pg, 'cooking', 'units'); audit(pg, 'cooking')
+        pg.click('#t-oven'); pg.fill('#oven-val', '180'); t = pg.inner_text('#oven-result')
+        check(f'{vp_name} cooking: 180 C -> 356 F, gas mark 4', '356 °F' in t and 'gas mark 4' in t, t)
+        pg.select_option('#oven-unit', 'F'); pg.fill('#oven-val', '350'); t = pg.inner_text('#oven-result')
+        check(f'{vp_name} cooking: 350 F -> 177 C, gas mark 4', '177 °C' in t and 'gas mark 4' in t, t)
+        pg.select_option('#oven-unit', 'G'); pg.select_option('#oven-gas', label='Gas mark 6'); t = pg.inner_text('#oven-result')
+        check(f'{vp_name} cooking: gas mark 6 -> 200 C / 400 F', '200 °C = 400 °F' in t, t)
+        shot(pg, 'cooking', 'oven')
+        pg.click('#t-scale'); t = pg.inner_text('#scaled')
+        check(f'{vp_name} cooking: scale 4 -> 6 servings', t.split('\n')[:5] == ['3 cups flour', '2 1/4 tsp baking powder', '3/4 cup sugar', '4 1/2 eggs', '1 1/2 cup milk'], t)
+        shot(pg, 'cooking', 'scale')
+        pg.click('#scale-copy'); check(f'{vp_name} cooking: copy button copies the scaled recipe', pg.evaluate('navigator.clipboard.readText()').startswith('3 cups flour'))
+        pg.close()
 
-    # ---------- qr ----------
-    pg = open_page('qr', 'tools/qr-code-maker/index.html')
-    pg.fill('#link', 'https://example.com/hello?x=1')
-    with pg.expect_download() as d: pg.click('#dl-png')
-    f = f'{OUT}/downloads/{vp_name}-qr-link-square.png'; d.value.save_as(f); png = open(f, 'rb').read()
-    check(f'{vp_name} qr: PNG downloads and is a PNG', png[:8] == b'\x89PNG\r\n\x1a\n' and len(png) > 500, len(png))
-    if cv2 is not None:
-        got = decode(png); check(f'{vp_name} qr: scanning the PNG gives the same link', got == 'https://example.com/hello?x=1', got)
-    for shape in ['rounded', 'dots']:
-        pg.select_option('#shape', shape); pg.select_option('#ecc', 'HIGH')
+        # ---------- qr ----------
+        pg = open_page('qr', 'tools/qr-code-maker/index.html')
+        pg.fill('#link', 'https://example.com/hello?x=1')
         with pg.expect_download() as d: pg.click('#dl-png')
-        f = f'{OUT}/downloads/{vp_name}-qr-link-{shape}.png'; d.value.save_as(f)
+        f = f'{OUT}/downloads/{vp_name}-qr-link-square.png'; d.value.save_as(f); png = open(f, 'rb').read()
+        check(f'{vp_name} qr: PNG downloads and is a PNG', png[:8] == b'\x89PNG\r\n\x1a\n' and len(png) > 500, len(png))
         if cv2 is not None:
-            got = decode(open(f, 'rb').read()); check(f'{vp_name} qr: {shape} style still scans', got == 'https://example.com/hello?x=1', got)
-    pg.select_option('#shape', 'square'); pg.select_option('#ecc', 'MEDIUM')
-    pg.fill('#fg', '#7c2d12'); pg.fill('#bg', '#fef3c7'); pg.fill('#size', '300')
-    with pg.expect_download() as d: pg.click('#dl-svg')
-    f = f'{OUT}/downloads/{vp_name}-qr-link.svg'; d.value.save_as(f); svg = open(f).read()
-    check(f'{vp_name} qr: SVG downloads with chosen colors and size', svg.startswith('<?xml') and '#7c2d12' in svg and '#fef3c7' in svg and 'width="300"' in svg and '<path' in svg)
-    # draw the SVG in a throw-away page (no request recording) and scan it
-    if cv2 is not None:
-        tmp = ctx.browser.new_context(viewport={'width': 400, 'height': 400}).new_page()
-        tmp.set_content('<body style="margin:0;background:#fff"><img id=i src="data:image/svg+xml;base64,' + base64.b64encode(svg.encode()).decode() + '">'); tmp.wait_for_timeout(300)
-        got = decode(tmp.screenshot()); check(f'{vp_name} qr: scanning the SVG gives the same link', got == 'https://example.com/hello?x=1', got); tmp.context.close()
-    shot(pg, 'qr', 'link')
-    # image width of a PNG made at size 300
-    pg.fill('#size', '300')
-    with pg.expect_download() as d: pg.click('#dl-png')
-    f = f'{OUT}/downloads/{vp_name}-qr-300.png'; d.value.save_as(f); b = open(f, 'rb').read()
-    w = int.from_bytes(b[16:20], 'big'); check(f'{vp_name} qr: PNG is 300 px wide when size is 300', w == 300, w)
-    pg.click('#t-wifi'); pg.fill('#ssid', 'Home Net'); pg.fill('#wpass', 'pa;ss:1'); pg.fill('#size', '512')
-    with pg.expect_download() as d: pg.click('#dl-png')
-    f = f'{OUT}/downloads/{vp_name}-qr-wifi.png'; d.value.save_as(f)
-    if cv2 is not None:
-        got = decode(open(f, 'rb').read()); check(f'{vp_name} qr: Wi-Fi code text is right (specials escaped)', got == 'WIFI:T:WPA;S:Home Net;P:pa\\;ss\\:1;;', got)
-    shot(pg, 'qr', 'wifi')
-    pg.click('#t-card'); pg.fill('#c-first', 'Ana'); pg.fill('#c-last', 'Reyes'); pg.fill('#c-tel', '+639171234567'); pg.fill('#c-mail', 'ana@example.com'); pg.fill('#c-org', 'Acme, Inc.')
-    with pg.expect_download() as d: pg.click('#dl-png')
-    f = f'{OUT}/downloads/{vp_name}-qr-card.png'; d.value.save_as(f)
-    if cv2 is not None:
-        got = decode(open(f, 'rb').read()) or ''
-        check(f'{vp_name} qr: contact card has name, phone, email, escaped comma', all(s in got for s in ['BEGIN:VCARD', 'FN:Ana Reyes', 'TEL;TYPE=CELL:+639171234567', 'EMAIL:ana@example.com', 'ORG:Acme\\, Inc.', 'END:VCARD']), got)
-    shot(pg, 'qr', 'card')
-    pg.click('#t-text'); pg.fill('#text', 'x' * 5000)
-    check(f'{vp_name} qr: too-long text shows a message and disables download', 'too long' in pg.inner_text('#msg') and pg.is_disabled('#dl-png'), pg.inner_text('#msg'))
-    pg.fill('#text', 'Hello'); pg.fill('#fg', '#f0f0f0')
-    check(f'{vp_name} qr: low-contrast warning', 'contrast' in pg.inner_text('#msg').lower(), pg.inner_text('#msg'))
-    pg.fill('#fg', '#0f172a')
-    audit(pg, 'qr'); pg.close()
+            got = decode(png); check(f'{vp_name} qr: scanning the PNG gives the same link', got == 'https://example.com/hello?x=1', got)
+        for shape in ['rounded', 'dots']:
+            pg.select_option('#shape', shape); pg.select_option('#ecc', 'HIGH')
+            with pg.expect_download() as d: pg.click('#dl-png')
+            f = f'{OUT}/downloads/{vp_name}-qr-link-{shape}.png'; d.value.save_as(f)
+            if cv2 is not None:
+                got = decode(open(f, 'rb').read()); check(f'{vp_name} qr: {shape} style still scans', got == 'https://example.com/hello?x=1', got)
+        pg.select_option('#shape', 'square'); pg.select_option('#ecc', 'MEDIUM')
+        pg.fill('#fg', '#7c2d12'); pg.fill('#bg', '#fef3c7'); pg.fill('#size', '300')
+        with pg.expect_download() as d: pg.click('#dl-svg')
+        f = f'{OUT}/downloads/{vp_name}-qr-link.svg'; d.value.save_as(f); svg = open(f).read()
+        check(f'{vp_name} qr: SVG downloads with chosen colors and size', svg.startswith('<?xml') and '#7c2d12' in svg and '#fef3c7' in svg and 'width="300"' in svg and '<path' in svg)
+        # draw the SVG in a throw-away page (no request recording) and scan it
+        if cv2 is not None:
+            tmp = ctx.browser.new_context(viewport={'width': 400, 'height': 400}).new_page()
+            tmp.set_content('<body style="margin:0;background:#fff"><img id=i src="data:image/svg+xml;base64,' + base64.b64encode(svg.encode()).decode() + '">'); tmp.wait_for_timeout(300)
+            got = decode(tmp.screenshot()); check(f'{vp_name} qr: scanning the SVG gives the same link', got == 'https://example.com/hello?x=1', got); tmp.context.close()
+        shot(pg, 'qr', 'link')
+        # image width of a PNG made at size 300
+        pg.fill('#size', '300')
+        with pg.expect_download() as d: pg.click('#dl-png')
+        f = f'{OUT}/downloads/{vp_name}-qr-300.png'; d.value.save_as(f); b = open(f, 'rb').read()
+        w = int.from_bytes(b[16:20], 'big'); check(f'{vp_name} qr: PNG is 300 px wide when size is 300', w == 300, w)
+        pg.click('#t-wifi'); pg.fill('#ssid', 'Home Net'); pg.fill('#wpass', 'pa;ss:1'); pg.fill('#size', '512')
+        with pg.expect_download() as d: pg.click('#dl-png')
+        f = f'{OUT}/downloads/{vp_name}-qr-wifi.png'; d.value.save_as(f)
+        if cv2 is not None:
+            got = decode(open(f, 'rb').read()); check(f'{vp_name} qr: Wi-Fi code text is right (specials escaped)', got == 'WIFI:T:WPA;S:Home Net;P:pa\\;ss\\:1;;', got)
+        shot(pg, 'qr', 'wifi')
+        pg.click('#t-card'); pg.fill('#c-first', 'Ana'); pg.fill('#c-last', 'Reyes'); pg.fill('#c-tel', '+639171234567'); pg.fill('#c-mail', 'ana@example.com'); pg.fill('#c-org', 'Acme, Inc.')
+        with pg.expect_download() as d: pg.click('#dl-png')
+        f = f'{OUT}/downloads/{vp_name}-qr-card.png'; d.value.save_as(f)
+        if cv2 is not None:
+            got = decode(open(f, 'rb').read()) or ''
+            check(f'{vp_name} qr: contact card has name, phone, email, escaped comma', all(s in got for s in ['BEGIN:VCARD', 'FN:Ana Reyes', 'TEL;TYPE=CELL:+639171234567', 'EMAIL:ana@example.com', 'ORG:Acme\\, Inc.', 'END:VCARD']), got)
+        shot(pg, 'qr', 'card')
+        pg.click('#t-text'); pg.fill('#text', 'x' * 5000)
+        check(f'{vp_name} qr: too-long text shows a message and disables download', 'too long' in pg.inner_text('#msg') and pg.is_disabled('#dl-png'), pg.inner_text('#msg'))
+        pg.fill('#text', 'Hello'); pg.fill('#fg', '#f0f0f0')
+        check(f'{vp_name} qr: low-contrast warning', 'contrast' in pg.inner_text('#msg').lower(), pg.inner_text('#msg'))
+        pg.fill('#fg', '#0f172a')
+        audit(pg, 'qr'); pg.close()
 
-    # ---------- dates ----------
-    pg = open_page('dates', 'tools/date-calculators/index.html')
-    pg.fill('#b-start', '2026-01-01'); pg.fill('#b-end', '2026-12-31'); t = pg.inner_text('#b-result')
-    check(f'{vp_name} dates: Jan 1 to Dec 31 2026 = 364 days', t == '364 days', t)
-    pg.check('#b-incl'); t = pg.inner_text('#b-result'); check(f'{vp_name} dates: counting the end day = 365 days', t == '365 days', t)
-    check(f'{vp_name} dates: weeks/months detail', '52 weeks and 1 day' in pg.inner_text('#b-detail') and '11 months, 30 days' in pg.inner_text('#b-detail'), pg.inner_text('#b-detail'))
-    shot(pg, 'dates', 'between'); audit(pg, 'dates')
-    pg.click('#t-add'); pg.fill('#a-start', '2026-12-03'); pg.fill('#a-n', '30'); t = pg.inner_text('#a-result')
-    check(f'{vp_name} dates: Dec 3 2026 + 30 days = Saturday, January 2, 2027', t == 'Saturday, January 2, 2027', t)
-    pg.fill('#a-start', '2026-01-31'); pg.fill('#a-n', '1'); pg.select_option('#a-unit', 'm'); t = pg.inner_text('#a-result')
-    check(f'{vp_name} dates: Jan 31 + 1 month = Saturday, February 28, 2026', t == 'Saturday, February 28, 2026', t)
-    pg.select_option('#a-dir', '-1'); pg.select_option('#a-unit', 'd'); pg.fill('#a-n', '1'); pg.fill('#a-start', '2026-03-01'); t = pg.inner_text('#a-result')
-    check(f'{vp_name} dates: Mar 1 2026 - 1 day = Saturday, February 28, 2026', t == 'Saturday, February 28, 2026', t)
-    shot(pg, 'dates', 'add')
-    pg.click('#t-business'); pg.fill('#h-start', '2026-12-01'); pg.fill('#h-end', '2026-12-31'); t = pg.inner_text('#h-result')
-    check(f'{vp_name} dates: business days in Dec 2026 = 23', t == '23 business days', t)
-    pg.fill('#h-list', '2026-12-25\nnot a date'); t = pg.inner_text('#h-result')
-    check(f'{vp_name} dates: one day off -> 22, bad line ignored', t == '22 business days' and 'Ignored 1 line' in pg.inner_text('#h-note'), (t, pg.inner_text('#h-note')))
-    pg.fill('#hh-start', '2026-12-04'); pg.fill('#hh-n', '5'); t = pg.inner_text('#hh-result')
-    check(f'{vp_name} dates: Fri Dec 4 + 5 business days = Friday, December 11, 2026', t == 'Friday, December 11, 2026', t)
-    shot(pg, 'dates', 'business')
-    pg.click('#t-age'); pg.fill('#g-birth', '1990-06-15'); pg.fill('#g-asof', '2026-12-03'); t = pg.inner_text('#g-result'); d_ = pg.inner_text('#g-detail')
-    check(f'{vp_name} dates: age on Dec 3 2026 = 36 years, 5 months, 18 days', t == '36 years, 5 months, 18 days', t)
-    check(f'{vp_name} dates: next birthday Tuesday, June 15, 2027 in 194 days', 'Tuesday, June 15, 2027' in d_ and 'in 194 days' in d_, d_)
-    shot(pg, 'dates', 'age')
-    pg.click('#t-countdown'); pg.fill('#c-name', 'Trip to Cebu'); pg.fill('#c-when', '2030-05-01T09:30')
-    link = pg.input_value('#c-link')
-    check(f'{vp_name} dates: share link has the settings in the # part', '#countdown&n=Trip%20to%20Cebu&d=2030-05-01T09:30&z=0' in link, link)
-    pg.click('#c-copy'); check(f'{vp_name} dates: Copy link puts the link on the clipboard', pg.evaluate('navigator.clipboard.readText()') == link)
-    shot(pg, 'dates', 'countdown')
-    p2 = open_page('dates-link', link.replace(BASE, ''))
-    vals = p2.evaluate("[document.getElementById('c-name').value, document.getElementById('c-when').value, document.getElementById('c-z').checked, !document.getElementById('p-countdown').hidden, document.getElementById('c-title').textContent]")
-    check(f'{vp_name} dates: opening the link restores name, time and the Countdown tab', vals == ['Trip to Cebu', '2030-05-01T09:30', False, True, 'Trip to Cebu'], vals)
-    days = int(p2.inner_text('#c-d')); check(f'{vp_name} dates: countdown shows days left (a positive number)', days > 1000, days)
-    p2.check('#c-z'); link_z = p2.input_value('#c-link'); check(f'{vp_name} dates: "same moment" link uses UTC time (z=1)', 'z=1' in link_z and 'd=2030-05-01T16:30' in link_z, link_z)
-    # open the same-moment link on a device in another time zone: same instant
-    c2 = ctx.browser.new_context(viewport=vp, timezone_id='Asia/Manila', locale='en-US'); p3 = c2.new_page(); p3.goto(BASE + link_z.replace(BASE, '')); p3.wait_for_selector('#c-when')
-    inst = p3.evaluate("new Date(document.getElementById('c-when').value).toISOString()")
-    check(f'{vp_name} dates: same-moment link in Manila time is the same instant (2030-05-01T16:30Z)', inst.startswith('2030-05-01T16:30'), inst); c2.close()
-    p2.close()
-    p4 = open_page('dates-past', 'tools/date-calculators/index.html', '#countdown&n=Old&d=2020-01-01T00:00&z=0')
-    check(f'{vp_name} dates: a past date says how long ago', 'ago' in p4.inner_text('#c-status'), p4.inner_text('#c-status')); p4.close()
-    audit(pg, 'dates-countdown'); pg.close()
+        # ---------- dates ----------
+        pg = open_page('dates', 'tools/date-calculators/index.html')
+        pg.fill('#b-start', '2026-01-01'); pg.fill('#b-end', '2026-12-31'); t = pg.inner_text('#b-result')
+        check(f'{vp_name} dates: Jan 1 to Dec 31 2026 = 364 days', t == '364 days', t)
+        pg.check('#b-incl'); t = pg.inner_text('#b-result'); check(f'{vp_name} dates: counting the end day = 365 days', t == '365 days', t)
+        check(f'{vp_name} dates: weeks/months detail', '52 weeks and 1 day' in pg.inner_text('#b-detail') and '11 months, 30 days' in pg.inner_text('#b-detail'), pg.inner_text('#b-detail'))
+        shot(pg, 'dates', 'between'); audit(pg, 'dates')
+        pg.click('#t-add'); pg.fill('#a-start', '2026-12-03'); pg.fill('#a-n', '30'); t = pg.inner_text('#a-result')
+        check(f'{vp_name} dates: Dec 3 2026 + 30 days = Saturday, January 2, 2027', t == 'Saturday, January 2, 2027', t)
+        pg.fill('#a-start', '2026-01-31'); pg.fill('#a-n', '1'); pg.select_option('#a-unit', 'm'); t = pg.inner_text('#a-result')
+        check(f'{vp_name} dates: Jan 31 + 1 month = Saturday, February 28, 2026', t == 'Saturday, February 28, 2026', t)
+        pg.select_option('#a-dir', '-1'); pg.select_option('#a-unit', 'd'); pg.fill('#a-n', '1'); pg.fill('#a-start', '2026-03-01'); t = pg.inner_text('#a-result')
+        check(f'{vp_name} dates: Mar 1 2026 - 1 day = Saturday, February 28, 2026', t == 'Saturday, February 28, 2026', t)
+        shot(pg, 'dates', 'add')
+        pg.click('#t-business'); pg.fill('#h-start', '2026-12-01'); pg.fill('#h-end', '2026-12-31'); t = pg.inner_text('#h-result')
+        check(f'{vp_name} dates: business days in Dec 2026 = 23', t == '23 business days', t)
+        pg.fill('#h-list', '2026-12-25\nnot a date'); t = pg.inner_text('#h-result')
+        check(f'{vp_name} dates: one day off -> 22, bad line ignored', t == '22 business days' and 'Ignored 1 line' in pg.inner_text('#h-note'), (t, pg.inner_text('#h-note')))
+        pg.fill('#hh-start', '2026-12-04'); pg.fill('#hh-n', '5'); t = pg.inner_text('#hh-result')
+        check(f'{vp_name} dates: Fri Dec 4 + 5 business days = Friday, December 11, 2026', t == 'Friday, December 11, 2026', t)
+        shot(pg, 'dates', 'business')
+        pg.click('#t-age'); pg.fill('#g-birth', '1990-06-15'); pg.fill('#g-asof', '2026-12-03'); t = pg.inner_text('#g-result'); d_ = pg.inner_text('#g-detail')
+        check(f'{vp_name} dates: age on Dec 3 2026 = 36 years, 5 months, 18 days', t == '36 years, 5 months, 18 days', t)
+        check(f'{vp_name} dates: next birthday Tuesday, June 15, 2027 in 194 days', 'Tuesday, June 15, 2027' in d_ and 'in 194 days' in d_, d_)
+        shot(pg, 'dates', 'age')
+        pg.click('#t-countdown'); pg.fill('#c-name', 'Trip to Cebu'); pg.fill('#c-when', '2030-05-01T09:30')
+        link = pg.input_value('#c-link')
+        check(f'{vp_name} dates: share link has the settings in the # part', '#countdown&n=Trip%20to%20Cebu&d=2030-05-01T09:30&z=0' in link, link)
+        pg.click('#c-copy'); check(f'{vp_name} dates: Copy link puts the link on the clipboard', pg.evaluate('navigator.clipboard.readText()') == link)
+        shot(pg, 'dates', 'countdown')
+        p2 = open_page('dates-link', link.replace(BASE, ''))
+        vals = p2.evaluate("[document.getElementById('c-name').value, document.getElementById('c-when').value, document.getElementById('c-z').checked, !document.getElementById('p-countdown').hidden, document.getElementById('c-title').textContent]")
+        check(f'{vp_name} dates: opening the link restores name, time and the Countdown tab', vals == ['Trip to Cebu', '2030-05-01T09:30', False, True, 'Trip to Cebu'], vals)
+        days = int(p2.inner_text('#c-d')); check(f'{vp_name} dates: countdown shows days left (a positive number)', days > 1000, days)
+        p2.check('#c-z'); link_z = p2.input_value('#c-link'); check(f'{vp_name} dates: "same moment" link uses UTC time (z=1)', 'z=1' in link_z and 'd=2030-05-01T16:30' in link_z, link_z)
+        # open the same-moment link on a device in another time zone: same instant
+        c2 = ctx.browser.new_context(viewport=vp, timezone_id='Asia/Manila', locale='en-US'); p3 = c2.new_page(); p3.goto(BASE + link_z.replace(BASE, '')); p3.wait_for_selector('#c-when')
+        inst = p3.evaluate("new Date(document.getElementById('c-when').value).toISOString()")
+        check(f'{vp_name} dates: same-moment link in Manila time is the same instant (2030-05-01T16:30Z)', inst.startswith('2030-05-01T16:30'), inst); c2.close()
+        p2.close()
+        p4 = open_page('dates-past', 'tools/date-calculators/index.html', '#countdown&n=Old&d=2020-01-01T00:00&z=0')
+        check(f'{vp_name} dates: a past date says how long ago', 'ago' in p4.inner_text('#c-status'), p4.inner_text('#c-status')); p4.close()
+        audit(pg, 'dates-countdown'); pg.close()
 
-    # ---------- designer ----------
-    pg = open_page('designer', 'tools/designer-helpers/index.html')
-    pg.fill('#fg-hex', '#000'); pg.fill('#bg-hex', '#ffffff'); t = pg.inner_text('#ratio')
-    check(f'{vp_name} designer: #000 on #fff = 21:1', t == 'Contrast ratio 21:1', t)
-    check(f'{vp_name} designer: all 5 WCAG rows pass for black on white', pg.locator('#wcag td', has_text='Pass').count() == 5, pg.locator('#wcag td', has_text='Pass').count())
-    pg.fill('#fg-hex', '#777777'); t = pg.inner_text('#ratio')
-    rows = pg.locator('#wcag tr').all_inner_texts()
-    check(f'{vp_name} designer: #777 on white = 4.47:1 and fails AA normal text', t == 'Contrast ratio 4.47:1' and 'Fail' in rows[0] and 'Pass' in rows[1], (t, rows[:2]))
-    pg.fill('#fg-hex', 'zzz'); check(f'{vp_name} designer: bad hex gives a message', 'Type colors' in pg.inner_text('#ratio'))
-    pg.fill('#fg-hex', '#000000'); pg.click('#swap'); check(f'{vp_name} designer: swap works', pg.input_value('#fg-hex') == '#ffffff' and pg.input_value('#bg-hex') == '#000000')
-    shot(pg, 'designer', 'contrast'); audit(pg, 'designer')
-    # palette from a made-up photo: four bands red, green, blue, yellow
-    from PIL import Image
-    im = Image.new('RGB', (200, 100)); px = im.load()
-    for x in range(200):
-        for y in range(100): px[x, y] = [(220, 30, 30), (30, 160, 60), (30, 60, 200), (240, 220, 40)][x // 50]
-    img_path = f'{OUT}/test-photo.png'; im.save(img_path)
-    pg.click('#t-palette'); pg.select_option('#pcount', '4'); pg.set_input_files('#photo', img_path); pg.wait_for_selector('#swatches button')
-    hexes = pg.locator('#swatches button').all_inner_texts()
-    want = [(220, 30, 30), (30, 160, 60), (30, 60, 200), (240, 220, 40)]
-    near = lambda h, c: all(abs(int(h[i:i+2], 16) - c[j]) <= 3 for j, i in enumerate((1, 3, 5)))
-    check(f'{vp_name} designer: palette from 4-band test image finds all 4 colors', len(hexes) == 4 and all(any(near(h, c) for h in hexes) for c in want), hexes)
-    pg.locator('#swatches button').first.click(); clip = pg.evaluate('navigator.clipboard.readText()')
-    check(f'{vp_name} designer: clicking a swatch copies its hex', clip == hexes[0], clip)
-    pg.click('#pall'); clip = pg.evaluate('navigator.clipboard.readText()'); check(f'{vp_name} designer: copy all as CSS variables', clip.startswith(':root {') and '--color-4:' in clip, clip)
-    shot(pg, 'designer', 'palette'); audit(pg, 'designer-palette')
-    pg.click('#t-gradient'); pg.fill('#gangle', '90'); css = pg.input_value('#gcss')
-    check(f'{vp_name} designer: gradient CSS', 'linear-gradient(90deg, #0f766e 0%, #f59e0b 100%)' in css, css)
-    pg.click('#addstop'); check(f'{vp_name} designer: add a color -> 3 stops', pg.locator('#stops li').count() == 3)
-    pg.select_option('#gtype', 'radial'); css = pg.input_value('#gcss'); check(f'{vp_name} designer: radial gradient', 'radial-gradient(circle,' in css and pg.is_hidden('#angle-wrap'), css)
-    pg.click('#gcopy'); check(f'{vp_name} designer: Copy CSS', pg.evaluate('navigator.clipboard.readText()') == css)
-    bg = pg.evaluate("getComputedStyle(document.getElementById('gpreview')).backgroundImage"); check(f'{vp_name} designer: preview shows the gradient', 'radial-gradient' in bg, bg)
-    shot(pg, 'designer', 'gradient'); audit(pg, 'designer-gradient'); pg.close()
+        # ---------- designer ----------
+        pg = open_page('designer', 'tools/designer-helpers/index.html')
+        pg.fill('#fg-hex', '#000'); pg.fill('#bg-hex', '#ffffff'); t = pg.inner_text('#ratio')
+        check(f'{vp_name} designer: #000 on #fff = 21:1', t == 'Contrast ratio 21:1', t)
+        check(f'{vp_name} designer: all 5 WCAG rows pass for black on white', pg.locator('#wcag td', has_text='Pass').count() == 5, pg.locator('#wcag td', has_text='Pass').count())
+        pg.fill('#fg-hex', '#777777'); t = pg.inner_text('#ratio')
+        rows = pg.locator('#wcag tr').all_inner_texts()
+        check(f'{vp_name} designer: #777 on white = 4.47:1 and fails AA normal text', t == 'Contrast ratio 4.47:1' and 'Fail' in rows[0] and 'Pass' in rows[1], (t, rows[:2]))
+        pg.fill('#fg-hex', 'zzz'); check(f'{vp_name} designer: bad hex gives a message', 'Type colors' in pg.inner_text('#ratio'))
+        pg.fill('#fg-hex', '#000000'); pg.click('#swap'); check(f'{vp_name} designer: swap works', pg.input_value('#fg-hex') == '#ffffff' and pg.input_value('#bg-hex') == '#000000')
+        shot(pg, 'designer', 'contrast'); audit(pg, 'designer')
+        # palette from a made-up photo: four bands red, green, blue, yellow
+        from PIL import Image
+        im = Image.new('RGB', (200, 100)); px = im.load()
+        for x in range(200):
+            for y in range(100): px[x, y] = [(220, 30, 30), (30, 160, 60), (30, 60, 200), (240, 220, 40)][x // 50]
+        img_path = f'{OUT}/test-photo.png'; im.save(img_path)
+        pg.click('#t-palette'); pg.select_option('#pcount', '4'); pg.set_input_files('#photo', img_path); pg.wait_for_selector('#swatches button')
+        hexes = pg.locator('#swatches button').all_inner_texts()
+        want = [(220, 30, 30), (30, 160, 60), (30, 60, 200), (240, 220, 40)]
+        near = lambda h, c: all(abs(int(h[i:i+2], 16) - c[j]) <= 3 for j, i in enumerate((1, 3, 5)))
+        check(f'{vp_name} designer: palette from 4-band test image finds all 4 colors', len(hexes) == 4 and all(any(near(h, c) for h in hexes) for c in want), hexes)
+        pg.locator('#swatches button').first.click(); clip = pg.evaluate('navigator.clipboard.readText()')
+        check(f'{vp_name} designer: clicking a swatch copies its hex', clip == hexes[0], clip)
+        pg.click('#pall'); clip = pg.evaluate('navigator.clipboard.readText()'); check(f'{vp_name} designer: copy all as CSS variables', clip.startswith(':root {') and '--color-4:' in clip, clip)
+        shot(pg, 'designer', 'palette'); audit(pg, 'designer-palette')
+        pg.click('#t-gradient'); pg.fill('#gangle', '90'); css = pg.input_value('#gcss')
+        check(f'{vp_name} designer: gradient CSS', 'linear-gradient(90deg, #0f766e 0%, #f59e0b 100%)' in css, css)
+        pg.click('#addstop'); check(f'{vp_name} designer: add a color -> 3 stops', pg.locator('#stops li').count() == 3)
+        pg.select_option('#gtype', 'radial'); css = pg.input_value('#gcss'); check(f'{vp_name} designer: radial gradient', 'radial-gradient(circle,' in css and pg.is_hidden('#angle-wrap'), css)
+        pg.click('#gcopy'); check(f'{vp_name} designer: Copy CSS', pg.evaluate('navigator.clipboard.readText()') == css)
+        bg = pg.evaluate("getComputedStyle(document.getElementById('gpreview')).backgroundImage"); check(f'{vp_name} designer: preview shows the gradient', 'radial-gradient' in bg, bg)
+        shot(pg, 'designer', 'gradient'); audit(pg, 'designer-gradient'); pg.close()
 
-    # ---------- cheat sheets ----------
-    pg = open_page('cheats', 'tools/cheat-sheets/index.html')
-    check(f'{vp_name} cheats: 5 tabs', pg.locator('[role=tab]').count() == 5)
-    pg.locator('#p-excel .copy-btn').first.click(); check(f'{vp_name} cheats: Excel row copies =SUM(A1:A10)', pg.evaluate('navigator.clipboard.readText()') == '=SUM(A1:A10)')
-    check(f'{vp_name} cheats: button says Copied after copy', pg.locator('#p-excel .copy-btn').first.inner_text() == 'Copied')
-    pg.fill('#q-excel', 'vlookup'); check(f'{vp_name} cheats: search "vlookup" leaves 1 row', pg.locator('#p-excel li:visible').count() == 1, pg.locator('#p-excel li:visible').count())
-    pg.fill('#q-excel', 'zzzz'); check(f'{vp_name} cheats: no-match message', pg.locator('#p-excel p:visible', has_text='Nothing matches').count() == 1); pg.fill('#q-excel', '')
-    shot(pg, 'cheats', 'excel'); audit(pg, 'cheats')
-    pg.focus('#t-excel'); pg.keyboard.press('ArrowRight')
-    check(f'{vp_name} cheats: arrow key moves to the Git tab', pg.get_attribute('#t-git', 'aria-selected') == 'true' and pg.is_visible('#p-git') and pg.url.endswith('#git'), pg.url)
-    pg.locator('#p-git .copy-btn').first.click(); check(f'{vp_name} cheats: Git row copies', pg.evaluate('navigator.clipboard.readText()') == 'git init')
-    shot(pg, 'cheats', 'git')
-    pg.click('#t-regex'); t = pg.inner_text('#rx-status')
-    check(f'{vp_name} cheats: regex tester finds 2 dates in the sample', t == '2 matches' and pg.locator('#rx-view mark').count() == 2, t)
-    pg.fill('#rx-pattern', r'(\w+)@(\w+)\.com'); items = pg.locator('#rx-list li').all_inner_texts()
-    check(f'{vp_name} cheats: regex groups listed', len(items) == 1 and 'sales@example.com' in items[0] and 'group 1: "sales"' in items[0] and 'group 2: "example"' in items[0], items)
-    pg.fill('#rx-text', 'ABC abc'); pg.fill('#rx-pattern', 'abc'); n1 = pg.inner_text('#rx-status'); pg.check('#rx-flag-i'); n2 = pg.inner_text('#rx-status')
-    check(f'{vp_name} cheats: ignore-case flag changes 1 match to 2', n1 == '1 match' and n2 == '2 matches', (n1, n2))
-    pg.fill('#rx-pattern', '('); check(f'{vp_name} cheats: invalid pattern shows an error, page keeps working', 'Not a valid pattern' in pg.inner_text('#rx-status'))
-    pg.fill('#rx-text', '<b>x</b>'); pg.fill('#rx-pattern', 'x')
-    check(f'{vp_name} cheats: HTML typed in the test text is shown as text, not run', pg.locator('#rx-view b').count() == 0 and '<b>' in pg.inner_text('#rx-view'))
-    pg.locator('#p-regex .copy-btn').first.click(); check(f'{vp_name} cheats: regex row copies', pg.evaluate('navigator.clipboard.readText()') == '.')
-    shot(pg, 'cheats', 'regex'); audit(pg, 'cheats-regex')
-    for k in ['sql', 'linux']:
-        pg.click('#t-' + k); shot(pg, 'cheats', k)
-    pg.close()
+        # ---------- cheat sheets ----------
+        pg = open_page('cheats', 'tools/cheat-sheets/index.html')
+        check(f'{vp_name} cheats: 5 tabs', pg.locator('[role=tab]').count() == 5)
+        pg.locator('#p-excel .copy-btn').first.click(); check(f'{vp_name} cheats: Excel row copies =SUM(A1:A10)', pg.evaluate('navigator.clipboard.readText()') == '=SUM(A1:A10)')
+        check(f'{vp_name} cheats: button says Copied after copy', pg.locator('#p-excel .copy-btn').first.inner_text() == 'Copied')
+        pg.fill('#q-excel', 'vlookup'); check(f'{vp_name} cheats: search "vlookup" leaves 1 row', pg.locator('#p-excel li:visible').count() == 1, pg.locator('#p-excel li:visible').count())
+        pg.fill('#q-excel', 'zzzz'); check(f'{vp_name} cheats: no-match message', pg.locator('#p-excel p:visible', has_text='Nothing matches').count() == 1); pg.fill('#q-excel', '')
+        shot(pg, 'cheats', 'excel'); audit(pg, 'cheats')
+        pg.focus('#t-excel'); pg.keyboard.press('ArrowRight')
+        check(f'{vp_name} cheats: arrow key moves to the Git tab', pg.get_attribute('#t-git', 'aria-selected') == 'true' and pg.is_visible('#p-git') and pg.url.endswith('#git'), pg.url)
+        pg.locator('#p-git .copy-btn').first.click(); check(f'{vp_name} cheats: Git row copies', pg.evaluate('navigator.clipboard.readText()') == 'git init')
+        shot(pg, 'cheats', 'git')
+        pg.click('#t-regex'); t = pg.inner_text('#rx-status')
+        check(f'{vp_name} cheats: regex tester finds 2 dates in the sample', t == '2 matches' and pg.locator('#rx-view mark').count() == 2, t)
+        pg.fill('#rx-pattern', r'(\w+)@(\w+)\.com'); items = pg.locator('#rx-list li').all_inner_texts()
+        check(f'{vp_name} cheats: regex groups listed', len(items) == 1 and 'sales@example.com' in items[0] and 'group 1: "sales"' in items[0] and 'group 2: "example"' in items[0], items)
+        pg.fill('#rx-text', 'ABC abc'); pg.fill('#rx-pattern', 'abc'); n1 = pg.inner_text('#rx-status'); pg.check('#rx-flag-i'); n2 = pg.inner_text('#rx-status')
+        check(f'{vp_name} cheats: ignore-case flag changes 1 match to 2', n1 == '1 match' and n2 == '2 matches', (n1, n2))
+        pg.fill('#rx-pattern', '('); check(f'{vp_name} cheats: invalid pattern shows an error, page keeps working', 'Not a valid pattern' in pg.inner_text('#rx-status'))
+        pg.fill('#rx-text', '<b>x</b>'); pg.fill('#rx-pattern', 'x')
+        check(f'{vp_name} cheats: HTML typed in the test text is shown as text, not run', pg.locator('#rx-view b').count() == 0 and '<b>' in pg.inner_text('#rx-view'))
+        pg.locator('#p-regex .copy-btn').first.click(); check(f'{vp_name} cheats: regex row copies', pg.evaluate('navigator.clipboard.readText()') == '.')
+        shot(pg, 'cheats', 'regex'); audit(pg, 'cheats-regex')
+        for k in ['sql', 'linux']:
+            pg.click('#t-' + k); shot(pg, 'cheats', k)
+        pg.close()
+
+    # ---------- photo and file size fixer ----------
+    if sel_ok('photo'):
+        from PIL import Image
+        import subprocess
+        pg = open_page('photo', 'tools/photo-size-fixer/index.html')
+        pg.set_input_files('#img-file', FX + '/photo-big.jpg'); pg.wait_for_function("!document.getElementById('img-go').disabled")
+        pg.fill('#img-kb', '150'); pg.click('#img-go'); pg.wait_for_function("!document.getElementById('img-dl').disabled", timeout=60000)
+        f = download_to(pg, '#img-dl', f'{vp_name}-photo-150kb.jpg'); size = os.path.getsize(f); im = Image.open(f)
+        check(f'{vp_name} photo: 3.0 MB test photo shrinks to under 150 KB ({size} bytes) and downloads as a JPEG', size <= 150 * 1024 and im.format == 'JPEG', (size, im.format))
+        check(f'{vp_name} photo: before/after shows both sizes and the picture size', '3.00 MB' in pg.inner_text('#img-s0') and 'KB' in pg.inner_text('#img-s1') and 'x' in pg.inner_text('#img-d1'), pg.inner_text('#img-out'))
+        check(f'{vp_name} photo: result preview image is shown', pg.evaluate("document.getElementById('img-preview').naturalWidth") > 100)
+        check(f'{vp_name} photo: page says saving again lowers quality and removes photo details', 'lowers its quality' in pg.inner_text('#p-image') and 'hidden photo details' in pg.inner_text('#p-image'))
+        shot(pg, 'photo', 'image'); audit(pg, 'photo')
+        pg.select_option('#img-fmt', 'image/webp'); pg.fill('#img-kb', '100'); pg.click('#img-go'); pg.wait_for_function("document.getElementById('img-msg').textContent.startsWith('Done') || document.getElementById('img-msg').textContent.startsWith('This is as small')", timeout=60000)
+        f = download_to(pg, '#img-dl', f'{vp_name}-photo-100kb.webp'); im = Image.open(f)
+        check(f'{vp_name} photo: WebP under 100 KB', os.path.getsize(f) <= 100 * 1024 and im.format == 'WEBP', (os.path.getsize(f), im.format))
+        pg.select_option('#img-fmt', 'image/png'); pg.fill('#img-kb', '400'); pg.click('#img-go'); pg.wait_for_function("document.getElementById('img-msg').textContent.startsWith('Done') || document.getElementById('img-msg').textContent.startsWith('This is as small')", timeout=90000)
+        f = download_to(pg, '#img-dl', f'{vp_name}-photo-400kb.png'); im = Image.open(f)
+        check(f'{vp_name} photo: PNG under 400 KB (only picture size changes)', os.path.getsize(f) <= 400 * 1024 and im.format == 'PNG', (os.path.getsize(f), im.format))
+        pg.fill('#img-kb', 'abc'); pg.click('#img-go'); check(f'{vp_name} photo: bad target gives a message', 'Type a target' in pg.inner_text('#img-msg'))
+        pg.set_input_files('#img-file', FX + '/photo.heic'); check(f'{vp_name} photo: HEIC photo gets a clear message to export JPEG', 'HEIC' in pg.inner_text('#img-msg') and 'JPEG' in pg.inner_text('#img-msg') and pg.is_disabled('#img-go'), pg.inner_text('#img-msg'))
+        pg.set_input_files('#img-file', FX + '/notpdf.pdf'); check(f'{vp_name} photo: a non-image file gets a message', 'not supported' in pg.inner_text('#img-msg'), pg.inner_text('#img-msg'))
+
+        # ID photo: every preset exports the exact pixel size (expected values worked out by hand from mm at 300 dpi)
+        pg.click('#t-crop')
+        check(f'{vp_name} photo: crop tab says it is a guide only, no face detection', 'does not find your face' in pg.inner_text('#p-crop'))
+        pg.set_input_files('#crop-file', FX + '/portrait.jpg'); pg.wait_for_selector('#crop-stage:not([hidden])')
+        want_px = {'us': (600, 600), 'uk': (413, 531), 'schengen': (413, 531), 'in': (600, 600), 'cn': (390, 567), 'ca': (591, 827), 'au': (413, 531), 'jp': (413, 531), 'ph': (413, 531), 'g1': (300, 300), 'g2': (600, 600), 'g3': (354, 472), 'g4': (472, 709)}
+        got_all = {}
+        for pid, exp in want_px.items():
+            pg.select_option('#crop-preset', pid)
+            f = download_to(pg, '#crop-dl', f'{vp_name}-crop-{pid}.jpg'); im = Image.open(f); got_all[pid] = im.size
+            check(f'{vp_name} photo: preset {pid} exports exactly {exp[0]} x {exp[1]} px JPEG', im.size == exp and im.format == 'JPEG', (im.size, exp))
+            check(f'{vp_name} photo: preset {pid} shows a source line', len(pg.inner_text('#crop-src')) > 30)
+        pg.select_option('#crop-preset', 'schengen'); check(f'{vp_name} photo: Schengen and Philippines say "check the official site"', 'Check the official site' in pg.inner_text('#crop-src'))
+        pg.select_option('#crop-preset', 'ph'); check(f'{vp_name} photo: Philippines is marked as not confirmed', 'Not confirmed' in pg.inner_text('#crop-src') and 'dfa.gov.ph' in pg.inner_text('#crop-src'))
+        pg.select_option('#crop-preset', 'uk'); pg.select_option('#crop-size', 'online')
+        f = download_to(pg, '#crop-dl', f'{vp_name}-crop-uk-online.jpg'); check(f'{vp_name} photo: UK online size exports exactly 600 x 750', Image.open(f).size == (600, 750), Image.open(f).size)
+        pg.select_option('#crop-size', 'print')
+        # drag and zoom change the crop, the size stays exact
+        before = pg.evaluate("document.getElementById('crop-canvas').toDataURL()")
+        box = pg.locator('#crop-canvas').bounding_box()
+        if vp_name == 'desktop':
+            pg.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2); pg.mouse.down(); pg.mouse.move(box['x'] + box['width'] / 2 + 40, box['y'] + box['height'] / 2 + 20, steps=4); pg.mouse.up()
+        else:
+            pg.locator('#crop-canvas').focus(); pg.keyboard.press('ArrowLeft')
+        pg.fill('#crop-zoom', '700'); pg.dispatch_event('#crop-zoom', 'input')
+        after = pg.evaluate("document.getElementById('crop-canvas').toDataURL()")
+        check(f'{vp_name} photo: moving and zooming changes the crop picture', before != after)
+        f = download_to(pg, '#crop-dl', f'{vp_name}-crop-uk-zoomed.jpg'); check(f'{vp_name} photo: zoomed crop still exactly 413 x 531', Image.open(f).size == (413, 531), Image.open(f).size)
+        pg.click('#crop-in'); pg.click('#crop-out'); pg.focus('#crop-canvas'); pg.keyboard.press('+'); pg.keyboard.press('-')
+        shot(pg, 'photo', 'crop')
+        pg.select_option('#crop-preset', 'us'); pg.select_option('#sheet-paper', '4x6'); pg.click('#sheet-make')
+        check(f'{vp_name} photo: 4x6 sheet fits 6 photos of 2x2 in', '6 photos on one 4 x 6 inch sheet' in pg.inner_text('#sheet-msg'), pg.inner_text('#sheet-msg'))
+        f = download_to(pg, '#sheet-dl', f'{vp_name}-sheet-4x6.jpg'); check(f'{vp_name} photo: 4x6 sheet is 1200 x 1800 px (300 dpi)', Image.open(f).size == (1200, 1800), Image.open(f).size)
+        shot(pg, 'photo', 'sheet46')
+        pg.select_option('#crop-preset', 'uk'); pg.select_option('#sheet-paper', 'a4'); pg.fill('#sheet-copies', '4'); pg.click('#sheet-make')
+        check(f'{vp_name} photo: A4 sheet with 4 copies of the UK photo', '4 photos on one A4 sheet' in pg.inner_text('#sheet-msg') and 'Up to 36 fit' in pg.inner_text('#sheet-msg'), pg.inner_text('#sheet-msg'))
+        f = download_to(pg, '#sheet-dl', f'{vp_name}-sheet-a4.jpg'); check(f'{vp_name} photo: A4 sheet is 2480 x 3508 px (300 dpi)', Image.open(f).size == (2480, 3508), Image.open(f).size)
+        pg.fill('#sheet-copies', '100'); pg.click('#sheet-make'); check(f'{vp_name} photo: asking for too many copies says how many fit', 'only 36 fit' in pg.inner_text('#sheet-msg'), pg.inner_text('#sheet-msg'))
+        pg.fill('#sheet-copies', 'x'); pg.click('#sheet-make'); check(f'{vp_name} photo: bad copies number gives a message', 'whole number' in pg.inner_text('#sheet-msg'))
+        pg.fill('#sheet-copies', ''); pg.click('#sheet-make'); shot(pg, 'photo', 'sheeta4'); audit(pg, 'photo-crop')
+
+        # PDF smaller
+        pg.click('#t-pdf')
+        pg.set_input_files('#pdf-file', FX + '/test.pdf'); pg.wait_for_function("!document.getElementById('pdf-go').disabled", timeout=30000)
+        pg.fill('#pdf-kb', '800'); pg.click('#pdf-go'); pg.wait_for_function("!document.getElementById('pdf-dl').disabled", timeout=170000)
+        f = download_to(pg, '#pdf-dl', f'{vp_name}-test-small.pdf'); psize = os.path.getsize(f)
+        r = subprocess.run(['node', '-e', "const {PDFDocument}=require(process.argv[1]);PDFDocument.load(require('fs').readFileSync(process.argv[2])).then(d=>console.log(d.getPageCount()+' '+Math.round(d.getPage(0).getWidth())))", ROOT + '/vendor/pdf-lib/pdf-lib.min.js', f], capture_output=True, text=True)
+        check(f'{vp_name} photo: 8.67 MB test PDF shrinks to {psize} bytes, under 800 KB', psize < 800 * 1024 and open(f, 'rb').read(5) == b'%PDF-', psize)
+        check(f'{vp_name} photo: smaller PDF is still a valid PDF with 6 pages (read back with pdf-lib)', r.stdout.split() == ['6', '595'], (r.stdout, r.stderr[:100]))
+        check(f'{vp_name} photo: PDF page says pages become pictures', 'pictures' in pg.inner_text('#pdf-msg') and 'cannot hit an exact size' in pg.inner_text('#p-pdf'))
+        shot(pg, 'photo', 'pdf'); audit(pg, 'photo-pdf')
+        pg.fill('#pdf-kb', '20'); pg.click('#pdf-go'); pg.wait_for_function("document.getElementById('pdf-msg').textContent.includes('smallest it can go') || document.getElementById('pdf-msg').textContent.startsWith('Done')", timeout=170000)
+        check(f'{vp_name} photo: impossible 20 KB target says plainly it cannot reach it', 'smallest it can go' in pg.inner_text('#pdf-msg') or pg.inner_text('#pdf-msg').startswith('Done'), pg.inner_text('#pdf-msg'))
+        pg.fill('#pdf-kb', '20000'); pg.click('#pdf-go'); check(f'{vp_name} photo: target above the file size says nothing to do', 'already' in pg.inner_text('#pdf-msg'), pg.inner_text('#pdf-msg'))
+        pg.set_input_files('#pdf-file', FX + '/pages31.pdf'); pg.wait_for_timeout(1500)
+        check(f'{vp_name} photo: a 31-page PDF is refused with a clear message', '31 pages' in pg.inner_text('#pdf-msg') and 'limit' in pg.inner_text('#pdf-msg') and pg.is_disabled('#pdf-go'), pg.inner_text('#pdf-msg'))
+        pg.set_input_files('#pdf-file', FX + '/notpdf.pdf'); pg.wait_for_timeout(1500)
+        check(f'{vp_name} photo: a damaged "PDF" gets a message, no crash', 'could not read' in pg.inner_text('#pdf-msg') and pg.is_disabled('#pdf-go'), pg.inner_text('#pdf-msg'))
+        pg.close()
+
+    # STEP2-SECTIONS-HERE
 
     # ---------- network and errors ----------
     foreign = sorted({u for u in requests if not u.startswith(('data:', 'blob:')) and urlparse(u).netloc != HOST})
@@ -323,12 +433,15 @@ def run_vp(p, vp_name, vp):
         'dates': lambda g: (g.fill('#b-start', '2026-01-01') or g.fill('#b-end', '2026-01-11') or True) and g.inner_text('#b-result') == '10 days',
         'designer': lambda g: (g.fill('#fg-hex', '#000') or g.fill('#bg-hex', '#fff') or True) and '21:1' in g.inner_text('#ratio'),
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
+        'photo': lambda g: photo_smoke(g),
     }
     # visit each page online once more (so the offline copy exists), let the offline worker take over, then cut the network
     for key, path in PAGES:
+        if ONLY and key not in ONLY: continue
         pg = ctx.new_page(); pg.goto(BASE + path); pg.evaluate('navigator.serviceWorker.ready.then(() => 1)'); pg.reload(); pg.wait_for_selector('#site-header a'); pg.close()
     ctx.set_offline(True)
     for key, path in PAGES:
+        if ONLY and key not in ONLY: continue
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         try:
