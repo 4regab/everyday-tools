@@ -36,7 +36,8 @@ def check(name, ok, detail=''):
 PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/cooking-converter/index.html'),
          ('qr', 'tools/qr-code-maker/index.html'), ('dates', 'tools/date-calculators/index.html'),
          ('designer', 'tools/designer-helpers/index.html'), ('cheats', 'tools/cheat-sheets/index.html'),
-         ('photo', 'tools/photo-size-fixer/index.html'), ('print', 'tools/printables/index.html')]
+         ('photo', 'tools/photo-size-fixer/index.html'), ('print', 'tools/printables/index.html'),
+         ('gpa', 'tools/gpa-calculator/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -469,6 +470,58 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} print: certificate prints to 1 landscape page', print_pdf('certificate') == ['1', '842', '595']); shot(pg, 'print', 'certificate'); audit(pg, 'print-certificate')
         pg.close()
 
+    # ---------- grade and GPA ----------
+    if sel_ok('gpa'):
+        pg = open_page('gpa', 'tools/gpa-calculator/index.html')
+        T = lambda i: pg.inner_text(i)
+        check(f'{vp_name} gpa: 7 tabs', pg.locator('[role=tab]').count() == 7)
+        check(f'{vp_name} gpa: US A (3 credits) and B+ (4 credits) = 3.60', T('#us-result') == 'Term GPA: 3.60 (7 credits)', T('#us-result'))
+        pg.click('#us-add'); pg.select_option('#us-grade-2', 'F'); check(f'{vp_name} gpa: adding an F with 3 credits gives 2.52', T('#us-result').startswith('Term GPA: 2.52 (10 credits)'), T('#us-result'))
+        pg.click('[data-row="2"] button'); check(f'{vp_name} gpa: removing the row goes back to 3.60', T('#us-result').startswith('Term GPA: 3.60'), T('#us-result'))
+        pg.fill('#us-prev-gpa', '3.5'); pg.fill('#us-prev-cr', '30'); check(f'{vp_name} gpa: cumulative GPA with 3.5 over 30 credits = 3.52', 'Cumulative GPA: 3.52 over 37 credits' in T('#us-detail'), T('#us-detail'))
+        pg.fill('#us-cred-0', '-2'); check(f'{vp_name} gpa: a bad credit value gives a message', 'above 0' in T('#us-result'), T('#us-result')); pg.fill('#us-cred-0', '3')
+        pg.select_option('#us-grade-0', 'A-'); pg.select_option('#us-grade-1', 'C+'); pg.fill('#us-cred-1', '3'); check(f'{vp_name} gpa: A- and C+ with 3 credits each = 3.00', T('#us-result').startswith('Term GPA: 3.00 (6 credits)'), T('#us-result'))
+        check(f'{vp_name} gpa: US source is named', 'registrar.uchicago.edu' in T('#p-us') and 'follow your own school' in T('#p-us').lower())
+        shot(pg, 'gpa', 'us'); audit(pg, 'gpa')
+        pg.click('#t-uk'); check(f'{vp_name} gpa: UK marks 70/62/58 equal weight = 63.3% upper second', '63.3%' in T('#uk-result') and '2:1' in T('#uk-result'), T('#uk-result'))
+        for i, (m, w) in enumerate([('72', '60'), ('65', '60'), ('58', '30')]): pg.fill(f'#uk-mark-{i}', m); pg.fill(f'#uk-w-{i}', w)
+        check(f'{vp_name} gpa: UK 72x60, 65x60, 58x30 = 66.4% is a 2:1', '66.4%' in T('#uk-result') and '2:1' in T('#uk-result'), T('#uk-result'))
+        for mk, cls in [('70', 'First'), ('69.9', '2:1'), ('60', '2:1'), ('59.9', '2:2'), ('50', '2:2'), ('49.9', 'Third'), ('40', 'Third'), ('39.9', 'Below 40')]:
+            for i in range(3): pg.fill(f'#uk-mark-{i}', mk)
+            check(f'{vp_name} gpa: UK mark {mk} is {cls}', cls in T('#uk-result'), T('#uk-result'))
+        pg.fill('#uk-mark-0', '101'); check(f'{vp_name} gpa: UK mark over 100 gives a message', 'between 0 and 100' in T('#uk-result'))
+        shot(pg, 'gpa', 'uk')
+        pg.click('#t-in'); check(f'{vp_name} gpa: India 8.2 CGPA x 9.5 = 77.90%', T('#in-result') == 'About 77.90%', T('#in-result'))
+        pg.select_option('#in-rule', 'vtu'); check(f'{vp_name} gpa: India VTU (8.2 - 0.75) x 10 = 74.50%', T('#in-result') == 'About 74.50%', T('#in-result'))
+        pg.select_option('#in-rule', '10'); check(f'{vp_name} gpa: India x 10 = 82.00%', T('#in-result') == 'About 82.00%')
+        pg.select_option('#in-rule', 'custom'); pg.fill('#in-mult', '7.1'); check(f'{vp_name} gpa: India own multiplier 7.1 = 58.22%', T('#in-result') == 'About 58.22%', T('#in-result'))
+        pg.fill('#in-cgpa', '11'); check(f'{vp_name} gpa: India CGPA 11 gives a message', 'between 0 and 10' in T('#in-result')); pg.fill('#in-cgpa', '8.2')
+        check(f'{vp_name} gpa: India says the formula varies by university', 'varies by university' in T('#p-in'))
+        shot(pg, 'gpa', 'india')
+        pg.click('#t-de'); check(f'{vp_name} gpa: Germany 1.3 (5), 2.3 (6), 2.0 (5) = 1.89 gut', 'Average 1.89' in T('#de-result') and 'gut' in T('#de-result'), T('#de-result'))
+        check(f'{vp_name} gpa: Germany says lower is better and shows the cut-off average 1.8', 'Lower is better' in T('#de-detail') and '1.8' in T('#de-detail'), T('#de-detail'))
+        pg.click('#de-add'); pg.select_option('#de-grade-3', '5.0'); check(f'{vp_name} gpa: a 5.0 module is flagged as failed', 'failed (5.0)' in T('#de-detail'), T('#de-detail'))
+        pg.click('[data-row="3"] button')
+        for i in range(3): pg.select_option(f'#de-grade-{i}', '1.0')
+        check(f'{vp_name} gpa: Germany all 1.0 = 1.00 sehr gut', 'Average 1.00' in T('#de-result') and 'sehr gut' in T('#de-result'), T('#de-result'))
+        shot(pg, 'gpa', 'germany')
+        pg.click('#t-au'); check(f'{vp_name} gpa: Australia HD x 6 + D x 3 = 6.67', T('#au-result') == 'GPA (7-point scale): 6.67', T('#au-result'))
+        pg.click('#au-add'); pg.select_option('#au-grade-2', 'F'); pg.fill('#au-units-2', '3'); check(f'{vp_name} gpa: with a Fail (0 points) x 3 units GPA = 5.00', T('#au-result').endswith('5.00'), T('#au-result'))
+        pg.fill('#au-fail', '1.5'); check(f'{vp_name} gpa: Fail worth 1.5 points gives 5.38', T('#au-result').endswith('5.38'), T('#au-result'))
+        shot(pg, 'gpa', 'australia')
+        pg.click('#t-ects'); check(f'{vp_name} gpa: ECTS rank 12 of 100 is B', ' B ' in ' ' + T('#ects-result').replace('ECTS grade', '') + ' ' and 'ECTS grade B' in T('#ects-result'), T('#ects-result'))
+        for rk, g in [('1', 'A'), ('10', 'A'), ('11', 'B'), ('35', 'B'), ('36', 'C'), ('65', 'C'), ('66', 'D'), ('90', 'D'), ('91', 'E'), ('100', 'E')]:
+            pg.fill('#ects-rank', rk); check(f'{vp_name} gpa: ECTS rank {rk} of 100 is {g}', T('#ects-result').startswith('ECTS grade ' + g), T('#ects-result'))
+        pg.fill('#ects-rank', '101'); check(f'{vp_name} gpa: ECTS rank above the total gives a message', 'between 1' in T('#ects-result'))
+        check(f'{vp_name} gpa: ECTS table lists A to E shares', all(s in T('#p-ects') for s in ['Best 10%', 'Next 25%', 'Next 30%', 'Next 25%', 'Last 10%']))
+        pg.fill('#ects-rank', '12'); shot(pg, 'gpa', 'ects')
+        pg.click('#t-final'); check(f'{vp_name} gpa: 82% so far, final worth 30%, want 85% -> need 92.0%', T('#f-result') == 'You need 92.0% on the final exam', T('#f-result'))
+        pg.fill('#f-t', '70'); check(f'{vp_name} gpa: want 70% -> need 42.0%', T('#f-result') == 'You need 42.0% on the final exam', T('#f-result'))
+        pg.fill('#f-t', '99'); check(f'{vp_name} gpa: want 99% -> not possible, max 87.4%', 'Not possible' in T('#f-result') and '87.4%' in T('#f-detail'), (T('#f-result'), T('#f-detail')))
+        pg.fill('#f-t', '50'); check(f'{vp_name} gpa: want 50% -> already safe', 'already reach' in T('#f-result'), T('#f-result'))
+        pg.fill('#f-t', '85'); pg.fill('#f-w', '0'); check(f'{vp_name} gpa: weight 0 gives a message', 'above 0' in T('#f-result')); pg.fill('#f-w', '30')
+        shot(pg, 'gpa', 'final'); audit(pg, 'gpa-final'); pg.close()
+
     # STEP2-SECTIONS-HERE
 
     # ---------- network and errors ----------
@@ -486,6 +539,7 @@ def run_vp(p, vp_name, vp):
         'designer': lambda g: (g.fill('#fg-hex', '#000') or g.fill('#bg-hex', '#fff') or True) and '21:1' in g.inner_text('#ratio'),
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
         'photo': lambda g: photo_smoke(g),
+        'gpa': lambda g: (g.click('#t-final') or True) and g.inner_text('#f-result') == 'You need 92.0% on the final exam',
         'print': lambda g: g.select_option('#type', 'dots') and g.locator('#sheet circle').count() == 2184,
     }
     # visit each page online once more (so the offline copy exists), let the offline worker take over, then cut the network

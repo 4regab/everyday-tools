@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grade and GPA calculator: US GPA, UK degree class, India CGPA, Germany, Australia, ECTS, final exam</title>
+  <meta name="description" content="Work out your GPA or degree class for the US, UK, India, Germany, Australia and ECTS, and find the score you need on the final exam. Each rule names its source. Runs on your device.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Grade and GPA calculator</h1>
+    <p class="mt-2 text-stone-700">Pick your country's scale, add your grades, and see your result. Scales are common conventions. Schools differ, so follow your own school's rules.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Scales" id="tablist">
+      <button class="tab" role="tab" id="t-us" aria-controls="p-us" aria-selected="true">US 4.0</button>
+      <button class="tab" role="tab" id="t-uk" aria-controls="p-uk" aria-selected="false" tabindex="-1">UK</button>
+      <button class="tab" role="tab" id="t-in" aria-controls="p-in" aria-selected="false" tabindex="-1">India</button>
+      <button class="tab" role="tab" id="t-de" aria-controls="p-de" aria-selected="false" tabindex="-1">Germany</button>
+      <button class="tab" role="tab" id="t-au" aria-controls="p-au" aria-selected="false" tabindex="-1">Australia</button>
+      <button class="tab" role="tab" id="t-ects" aria-controls="p-ects" aria-selected="false" tabindex="-1">ECTS</button>
+      <button class="tab" role="tab" id="t-final" aria-controls="p-final" aria-selected="false" tabindex="-1">Final exam</button>
+    </div>
+
+    <section class="card rounded-tl-none" id="p-us" role="tabpanel" aria-labelledby="t-us">
+      <div class="space-y-2" id="us-rows"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="us-add">Add a course</button></div>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="us-prev-gpa">Your GPA before this term (optional)</label><input class="field" id="us-prev-gpa" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div><label class="label" for="us-prev-cr">Credits before this term (optional)</label><input class="field" id="us-prev-cr" type="text" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <p class="result mt-4" id="us-result" role="status"></p>
+      <p class="hint mt-2" id="us-detail"></p>
+      <p class="hint mt-4"><strong>Where this comes from.</strong> A common US scale with plus and minus letters: A 4.0, A- 3.7, B+ 3.3, B 3.0, B- 2.7, C+ 2.3, C 2.0, C- 1.7, D+ 1.3, D 1.0, F 0. Used by registrars such as the University of Chicago (registrar.uchicago.edu), Elon University and the University of Maryland. The University of Maryland counts A+ as 4.0; some schools have no A+ or D-, and some give A+ 4.3. Follow your own school's rules.</p>
+    </section>
+    <section class="card rounded-tl-none" id="p-uk" role="tabpanel" aria-labelledby="t-uk" hidden>
+      <div class="space-y-2" id="uk-rows"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="uk-add">Add a module</button></div>
+      <p class="result mt-4" id="uk-result" role="status"></p>
+      <p class="hint mt-2" id="uk-detail"></p>
+      <p class="hint mt-4"><strong>Where this comes from.</strong> First 70% and above, upper second (2:1) 60 to 69%, lower second (2:2) 50 to 59%, third 40 to 49%. These bands are published by UK universities such as UCL (ucl.ac.uk), Birkbeck (bbk.ac.uk) and the LSE (lse.ac.uk). Most universities weigh years differently (for example the final year counts more) and have their own rules for borderline marks. Put the weight each module has in your degree, and follow your own university's rules.</p>
+    </section>
+    <section class="card rounded-tl-none" id="p-in" role="tabpanel" aria-labelledby="t-in" hidden>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="in-cgpa">Your CGPA (out of 10)</label><input class="field" id="in-cgpa" type="text" inputmode="decimal" value="8.2" autocomplete="off"></div>
+        <div><label class="label" for="in-rule">Formula</label>
+          <select class="field" id="in-rule">
+            <option value="9.5">CBSE and many central universities: CGPA x 9.5</option>
+            <option value="10">Simple: CGPA x 10</option>
+            <option value="vtu">VTU: (CGPA - 0.75) x 10</option>
+            <option value="custom">My own multiplier</option>
+          </select></div>
+        <div id="in-mult-wrap" hidden><label class="label" for="in-mult">Multiplier from your university</label><input class="field" id="in-mult" type="text" inputmode="decimal" value="9.5" autocomplete="off"></div>
+      </div>
+      <p class="result mt-4" id="in-result" role="status"></p>
+      <p class="hint mt-2" id="in-detail"></p>
+      <p class="hint mt-4"><strong>Where this comes from.</strong> There is no single national rule in India, and the formula varies by university. CBSE publishes CGPA x 9.5 as an indicative percentage, and many central universities use it. VTU (Visvesvaraya Technological University) uses (CGPA - 0.75) x 10. We read these formulas on education sites and could not confirm each one on an official circular here, so ask your university which formula it uses.</p>
+    </section>
+    <section class="card rounded-tl-none" id="p-de" role="tabpanel" aria-labelledby="t-de" hidden>
+      <div class="space-y-2" id="de-rows"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="de-add">Add a module</button></div>
+      <p class="result mt-4" id="de-result" role="status"></p>
+      <p class="hint mt-2" id="de-detail"></p>
+      <p class="hint mt-4"><strong>Where this comes from.</strong> German universities grade from 1.0 (best) to 4.0 (lowest pass); 5.0 is a fail, so lower is better. Usual steps are 1.0, 1.3, 1.7, 2.0, 2.3, 2.7, 3.0, 3.3, 3.7, 4.0 and 5.0 (exam rules of Hochschule Emden/Leer, FU Berlin, TU Dresden). Words: up to 1.5 very good (sehr gut), up to 2.5 good (gut), up to 3.5 satisfactory (befriedigend), up to 4.0 sufficient (ausreichend) (Hochschule Trier grading sheet). Your average is weighted by credits (ECTS). Many universities cut the average after the first decimal without rounding. Follow your own exam rules.</p>
+    </section>
+    <section class="card rounded-tl-none" id="p-au" role="tabpanel" aria-labelledby="t-au" hidden>
+      <div class="space-y-2" id="au-rows"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="au-add">Add a subject</button></div>
+      <div class="mt-4 max-w-xs"><label class="label" for="au-fail">Points for a Fail</label><input class="field" id="au-fail" type="text" inputmode="decimal" value="0" autocomplete="off"></div>
+      <p class="result mt-4" id="au-result" role="status"></p>
+      <p class="hint mt-2" id="au-detail"></p>
+      <p class="hint mt-4"><strong>Where this comes from.</strong> On the common 7-point scale: High Distinction 7, Distinction 6, Credit 5, Pass 4 (Flinders University GPA page, students.flinders.edu.au). GPA is the sum of points x units divided by the units. A Fail counts 0 at many universities, but Flinders has counted 1.5 since 2021, so the points for a Fail can be changed. UAC (uac.edu.au) also uses a 0 to 7 scale for admission. Other universities use a 4-point scale or different cut-offs. Follow your own university.</p>
+    </section>
+    <section class="card rounded-tl-none" id="p-ects" role="tabpanel" aria-labelledby="t-ects" hidden>
+      <div class="overflow-x-auto"><table class="w-full text-left text-base">
+        <caption class="sr-only">ECTS grades</caption>
+        <thead><tr class="border-b border-stone-400"><th scope="col" class="py-2 pr-4">Grade</th><th scope="col" class="py-2 pr-4">Share of passing students</th><th scope="col" class="py-2">Meaning</th></tr></thead>
+        <tbody>
+          <tr class="border-b border-stone-200"><th scope="row" class="py-2 pr-4">A</th><td class="py-2 pr-4">Best 10%</td><td class="py-2">Excellent</td></tr>
+          <tr class="border-b border-stone-200"><th scope="row" class="py-2 pr-4">B</th><td class="py-2 pr-4">Next 25%</td><td class="py-2">Very good</td></tr>
+          <tr class="border-b border-stone-200"><th scope="row" class="py-2 pr-4">C</th><td class="py-2 pr-4">Next 30%</td><td class="py-2">Good</td></tr>
+          <tr class="border-b border-stone-200"><th scope="row" class="py-2 pr-4">D</th><td class="py-2 pr-4">Next 25%</td><td class="py-2">Satisfactory</td></tr>
+          <tr class="border-b border-stone-200"><th scope="row" class="py-2 pr-4">E</th><td class="py-2 pr-4">Last 10%</td><td class="py-2">Sufficient</td></tr>
+          <tr><th scope="row" class="py-2 pr-4">FX, F</th><td class="py-2 pr-4">Fail</td><td class="py-2">Needs more work (FX) or a lot more work (F)</td></tr>
+        </tbody></table></div>
+      <h2 class="mt-6 text-lg font-bold">Find an ECTS grade from a ranking</h2>
+      <div class="mt-2 grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="ects-rank">Your rank among passing students (1 is best)</label><input class="field" id="ects-rank" type="text" inputmode="numeric" value="12" autocomplete="off"></div>
+        <div><label class="label" for="ects-total">Number of passing students</label><input class="field" id="ects-total" type="text" inputmode="numeric" value="100" autocomplete="off"></div>
+      </div>
+      <p class="result mt-4" id="ects-result" role="status"></p>
+      <p class="hint mt-4"><strong>Where this comes from.</strong> The ECTS grading scale ranks the students who passed a course: best 10% get A, next 25% B, next 30% C, next 25% D, last 10% E (ECTS tables of the University of Catania, unict.it, and the grading sheet of Polytech Lille). The grade depends on how the group did, not on a fixed mark. Many schools use their own scale instead, so follow your own school.</p>
+    </section>
+    <section class="card rounded-tl-none" id="p-final" role="tabpanel" aria-labelledby="t-final" hidden>
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div><label class="label" for="f-cur">Your grade so far (%)</label><input class="field" id="f-cur" type="text" inputmode="decimal" value="82" autocomplete="off"></div>
+        <div><label class="label" for="f-w">Weight of the final exam (%)</label><input class="field" id="f-w" type="text" inputmode="decimal" value="30" autocomplete="off"></div>
+        <div><label class="label" for="f-t">Grade you want (%)</label><input class="field" id="f-t" type="text" inputmode="decimal" value="85" autocomplete="off"></div>
+      </div>
+      <p class="result mt-4" id="f-result" role="status"></p>
+      <p class="hint mt-2" id="f-detail"></p>
+      <p class="hint mt-4"><strong>The math.</strong> Final grade = grade so far x (100 - weight) / 100 + final exam score x weight / 100. The page solves this for the final exam score. "Grade so far" is your average on all the other work, which counts for the rest of the course.</p>
+
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">Each tab uses one simple rule and shows where the rule comes from. For GPA, the page multiplies each grade by its credits, adds them up, and divides by the total credits. For a UK class, it takes the weighted average of your marks and finds the band. Nothing is sent anywhere. The results are for planning. Your school's own rules and official transcript always win.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>
