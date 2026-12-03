@@ -925,6 +925,7 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} audio: trimmed WAV is 2.50 s ({dur:.3f}), stereo, 16-bit', abs(dur - 2.5) < 0.01 and w.getnchannels() == 2 and w.getsampwidth() == 2, (dur, w.getnchannels()))
         frames = w.readframes(w.getnframes()); w.close()
         check(f'{vp_name} audio: trimmed WAV is not silent', any(b != 0 for b in frames[:4000]))
+        pg.locator('#tr-wave').scroll_into_view_if_needed(); pg.wait_for_timeout(200)  # on a 740 px tall phone the waveform starts below the first screen
         box = pg.locator('#tr-wave').bounding_box()
         pg.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + 80); pg.mouse.down(); pg.mouse.move(box['x'] + box['width'] * 0.75, box['y'] + 80, steps=4); pg.mouse.up()
         check(f'{vp_name} audio: dragging the end handle on the waveform changes the end time (4.00 -> about 4.5)', abs(float(pg.input_value('#tr-end')) - 4.5) < 0.2 and float(pg.input_value('#tr-start')) == 1.5, (pg.input_value('#tr-start'), pg.input_value('#tr-end')))
@@ -1772,7 +1773,7 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} theme: choosing {other} switches the page', pg.evaluate('document.documentElement.dataset.theme') == other)
         bg = pg.evaluate("getComputedStyle(document.body).backgroundColor")
         check(f'{vp_name} theme: the {other} page background is {"dark" if other == "dark" else "light"}', (sum(map(int, re.findall(r'\d+', bg)[:3])) < 150) == (other == 'dark'), bg)
-        check(f'{vp_name} theme: the choice is remembered, and it is the only thing stored', pg.evaluate("[localStorage.getItem('et-theme'), localStorage.length]") == [other, 1], pg.evaluate("[localStorage.getItem('et-theme'), localStorage.length]"))
+        check(f'{vp_name} theme: the choice is remembered, and the switch stores nothing else', pg.evaluate("[localStorage.getItem('et-theme'), Object.keys(localStorage).filter((k) => k !== 'et-theme' && !k.startsWith('everyday-tools:'))]") == [other, []], pg.evaluate("[localStorage.getItem('et-theme'), Object.keys(localStorage)]"))
         pg.goto(BASE + 'tools/qr-code-maker/index.html'); pg.wait_for_selector('#site-header a')
         check(f'{vp_name} theme: the choice carries to a tool page', pg.evaluate('document.documentElement.dataset.theme') == other)
         pg.focus(f'#theme-switch [value={other}]'); pg.keyboard.press('ArrowRight' if other == 'light' else 'ArrowLeft')

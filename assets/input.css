@@ -56,6 +56,10 @@
   ui-tabs, ui-tabs-panel, ui-collapsible, ui-collapsible-panel { display: block; }
   ui-tabs-tab { display: contents; }
   ui-collapsible-trigger { display: block; }
+  /* The header is built by script. Its space is kept from the first paint, so the page does not jump when it appears. */
+  html.js:not(.ready) main { visibility: hidden; }
+  #site-footer[data-wait] { visibility: hidden; }
+  #site-header { min-height: calc(var(--header-h) + 1px); }
 }
 
 @layer components {
@@ -78,9 +82,9 @@
   /* Disclosure (UI SDK collapsible): How it works, Limits */
   .disclosure { @apply border-b border-stone-300; }
   .disclosure h2 { @apply m-0; }
-  .disclosure [data-slot=collapsible-trigger] { @apply flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 py-3 text-left text-lg font-semibold text-stone-900 hover:text-accent-ink; }
-  .disclosure [data-slot=collapsible-trigger]::after { content: ''; flex: none; width: 0.6rem; height: 0.6rem; margin-right: 0.25rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 0.15s; }
-  .disclosure [data-slot=collapsible-trigger][aria-expanded=true]::after { transform: rotate(-135deg); }
+  .disclosure ui-collapsible-trigger > button { @apply flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 py-3 text-left text-lg font-semibold text-stone-900 hover:text-accent-ink; }
+  .disclosure ui-collapsible-trigger > button::after { content: ''; flex: none; width: 0.6rem; height: 0.6rem; margin-right: 0.25rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 0.15s; }
+  .disclosure ui-collapsible-trigger > button[aria-expanded=true]::after { transform: rotate(-135deg); }
   .disclosure ui-collapsible-panel { @apply pb-4 text-stone-700; }
   .disclosure ui-collapsible-panel p + p { @apply mt-3; }
 
@@ -91,8 +95,8 @@
   .nav { @apply flex items-center gap-1 sm:gap-2; }
   .navlink { @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-stone-800 no-underline hover:bg-stone-100 sm:px-3; }
   .theme-switch { @apply inline-flex items-center rounded-lg border border-stone-500 bg-stone-50 p-0.5; }
-  .theme-switch [data-slot=segmented-control-item] { @apply inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-stone-800 hover:bg-stone-200; }
-  .theme-switch [data-slot=segmented-control-item][aria-checked=true] { @apply bg-fg text-canvas hover:bg-fg; }
+  .theme-switch ui-segmented-control-item { @apply inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-stone-800 hover:bg-stone-200; }
+  .theme-switch ui-segmented-control-item[aria-checked=true] { @apply bg-fg text-canvas hover:bg-fg; }
   .site-footer { @apply mt-16 border-t border-stone-300 bg-surface; }
 
   /* Hub */

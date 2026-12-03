@@ -139,6 +139,7 @@
   const footer = document.getElementById('site-footer');
   if (footer) {
     footer.className = 'site-footer';
+    footer.dataset.wait = ''; // hidden until the page has finished filling itself, so it does not jump down from under the reader
     const slug = document.body.dataset.tool;
     const link = (href, text) => ET.el('a', { href: root + href, class: 'inline-flex min-h-11 min-w-11 items-center underline', text });
     footer.append(
@@ -168,6 +169,9 @@
       const m = document.getElementById('main');
       if (m) m.prepend(ET.el('p', { class: 'card text-red-800', role: 'alert', text: 'Could not load tools.json. Open this site from a web address, not from a file.' }));
     });
+
+  const showFooter = () => requestAnimationFrame(() => requestAnimationFrame(() => { if (footer) delete footer.dataset.wait; }));
+  ET.ready.then(showFooter, showFooter);
 
   // Changing notes carry data-live="status" (or "alert"). They become live regions a moment after the page has loaded,
   // so text the page writes while it is loading is not read out; later changes are.

@@ -12,6 +12,9 @@
       if (root.dataset.themePref !== p) { root.dataset.themePref = p; root.dataset.theme = p === 'system' ? (mq.matches ? 'dark' : 'light') : p; }
     },
   };
+  // The tool area stays hidden until the page scripts have filled it in (they run before DOMContentLoaded), so nothing moves under the reader.
+  root.classList.add('js');
+  document.addEventListener('DOMContentLoaded', function () { root.classList.add('ready'); });
   apply();
   if (mq.addEventListener) mq.addEventListener('change', apply);
 })();
