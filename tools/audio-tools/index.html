@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audio tools: trim audio, get audio from a video, record your voice</title>
+  <meta name="description" content="Trim an audio file with a waveform, pull the sound out of a video and save it as WAV, or record your voice. Free, no sign-up, and your files stay on your device.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Audio tools</h1>
+    <p class="mt-2 text-stone-700">Trim a sound file, take the sound out of a video, or record your voice. Your files stay on your device.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Audio tools" id="tablist">
+      <button class="tab" role="tab" id="t-trim" aria-controls="p-trim" aria-selected="true">Trim audio</button>
+      <button class="tab" role="tab" id="t-extract" aria-controls="p-extract" aria-selected="false" tabindex="-1">Audio from video</button>
+      <button class="tab" role="tab" id="t-record" aria-controls="p-record" aria-selected="false" tabindex="-1">Voice recorder</button>
+    </div>
+
+    <!-- A. Trim -->
+    <section class="card rounded-tl-none" id="p-trim" role="tabpanel" aria-labelledby="t-trim">
+      <label class="label" for="tr-file">Audio file (MP3, WAV, M4A, OGG, WebM)</label>
+      <input class="field" id="tr-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.webm,.flac">
+      <p class="hint mt-2">Size limit: 100 MB. The page decodes the whole file, so long files need more memory.</p>
+      <p class="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" id="tr-msg" role="status">Choose an audio file to start.</p>
+      <div id="tr-stage" hidden>
+        <p class="hint mt-4">Drag the two handles to pick the part to keep. You can also type the start and end time.</p>
+        <canvas id="tr-wave" class="mt-2 block h-40 w-full touch-none rounded-lg border border-stone-400 bg-white" role="img" aria-label="Sound wave. Drag the two handles to choose the part to keep."></canvas>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div><label class="label" for="tr-start">Start (seconds)</label>
+            <input class="field" id="tr-start" type="number" min="0" step="0.01" value="0"></div>
+          <div><label class="label" for="tr-end">End (seconds)</label>
+            <input class="field" id="tr-end" type="number" min="0" step="0.01" value="0"></div>
+        </div>
+        <p class="result mt-4" id="tr-info" role="status"></p>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <button type="button" class="btn-2" id="tr-play">Play selection</button>
+          <button type="button" class="btn" id="tr-dl">Download WAV</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- B. Audio from video -->
+    <section class="card rounded-tl-none" id="p-extract" role="tabpanel" aria-labelledby="t-extract" hidden>
+      <label class="label" for="ex-file">Video file (MP4, WebM, MOV)</label>
+      <input class="field" id="ex-file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv">
+      <p class="hint mt-2">Size limit: 100 MB. This only works when your browser can read the sound in the file. Some formats, such as some MOV or MKV files, are not supported.</p>
+      <p class="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" id="ex-msg" role="status">Choose a video to start.</p>
+      <p class="result mt-4" id="ex-info" hidden></p>
+      <div class="mt-4"><button type="button" class="btn" id="ex-dl" disabled>Download WAV</button></div>
+    </section>
+
+    <!-- C. Recorder -->
+    <section class="card rounded-tl-none" id="p-record" role="tabpanel" aria-labelledby="t-record" hidden>
+      <p class="rounded-lg border border-stone-400 bg-stone-50 p-3 text-sm text-stone-800">The recording is saved as your browser makes it: usually WebM (Chrome, Firefox) or MP4 (Safari). It is not an MP3 file.</p>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" class="btn" id="rc-start">Start recording</button>
+        <button type="button" class="btn-2" id="rc-stop" disabled>Stop</button>
+        <span class="text-lg font-semibold" id="rc-time" aria-hidden="true">0:00</span>
+      </div>
+      <p class="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" id="rc-msg" role="status">Press Start recording. Your browser will ask to use the microphone.</p>
+      <div id="rc-out" class="mt-4" hidden>
+        <label class="label" for="rc-audio">Your recording</label>
+        <audio id="rc-audio" class="w-full" controls></audio>
+        <div class="mt-3"><button type="button" class="btn" id="rc-dl">Download recording</button></div>
+      </div>
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">Your browser opens the sound in the file and the page works with it in memory. Trimming and taking the audio from a video both save a WAV file. WAV is large because it is not compressed: about 10 MB per minute for CD quality stereo. The voice recorder uses the browser's own recorder. Nothing is uploaded, and no conversion program is used, so MP3 output is not offered.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>
