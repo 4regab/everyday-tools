@@ -105,7 +105,7 @@
     let pos = 0;
     for (const m of found) {
       if (m[0] === '') continue; // empty matches cannot be shown as highlights
-      view.append(text.slice(pos, m.index), el('mark', { class: 'bg-amber-200 text-stone-900', text: m[0] }));
+      view.append(text.slice(pos, m.index), el('mark', { class: 'bg-amber-200 text-black', text: m[0] }));
       pos = m.index + m[0].length;
     }
     view.append(text.slice(pos));

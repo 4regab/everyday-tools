@@ -870,7 +870,7 @@ def run_vp(p, vp_name, vp):
         pg.click('#copy'); check(f'{vp_name} ocr: Copy text copies the result', pg.evaluate('navigator.clipboard.readText()') == text)
         pg.fill('#out', text + ' edited')
         f = download_to(pg, '#dl', f'{vp_name}-ocr.txt'); check(f'{vp_name} ocr: Download .txt saves the edited text', open(f, encoding='utf-8').read() == text + ' edited')
-        pg.set_input_files('#file', FX + '/notpdf.pdf'); check(f'{vp_name} ocr: a non-image file gets a message', 'not supported' in pg.inner_text('#msg') and pg.is_disabled('#go'), pg.inner_text('#msg'))
+        pg.set_input_files('#file', FX + '/notpdf.pdf'); pg.wait_for_timeout(600); check(f'{vp_name} ocr: a non-image file gets a message', 'not supported' in pg.inner_text('#msg') and pg.is_disabled('#go'), pg.inner_text('#msg'))
         pg.set_input_files('#file', FX + '/photo.heic'); pg.wait_for_function("document.getElementById('msg').textContent.includes('HEIC')"); check(f'{vp_name} ocr: HEIC gets a clear message', 'HEIC' in pg.inner_text('#msg'), pg.inner_text('#msg'))
         big = f'{OUT}/downloads/big-4000x3000.png'; Image.new('RGB', (4000, 3000), 'white').save(big)
         pg.set_input_files('#file', big); pg.wait_for_function("!document.getElementById('go').disabled")
@@ -909,7 +909,7 @@ def run_vp(p, vp_name, vp):
         a, b = im.getpixel((0, 0)), im.getpixel((527, 427))
         check(f'{vp_name} beaut: gradient runs from orange (top left) to pink (bottom right)', abs(a[0] - 249) < 6 and abs(a[2] - 22) < 12 and abs(b[0] - 236) < 8 and abs(b[2] - 153) < 12, (a, b))
         shot(pg, 'beaut', 'gradient'); audit(pg, 'beaut')
-        pg.set_input_files('#file', FX + '/notpdf.pdf'); check(f'{vp_name} beaut: a non-image file gets a message', 'not supported' in pg.inner_text('#msg'), pg.inner_text('#msg'))
+        pg.set_input_files('#file', FX + '/notpdf.pdf'); pg.wait_for_timeout(600); check(f'{vp_name} beaut: a non-image file gets a message', 'not supported' in pg.inner_text('#msg'), pg.inner_text('#msg'))
         pg.close()
 
     # ---------- audio tools ----------
@@ -994,7 +994,7 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} privacy: cleaned WebP has no Exif and keeps its size', im.format == 'WEBP' and im.size == (320, 240) and not dict(im.getexif()) and b'TestCam' not in open(f, 'rb').read())
         pg.set_input_files('#ph-file', FX3 + '/plain.jpg'); pg.wait_for_function("document.getElementById('ph-msg').textContent.startsWith('No hidden details')")
         check(f'{vp_name} privacy: a JPEG with nothing hidden says so', True)
-        pg.set_input_files('#ph-file', FX + '/notpdf.pdf'); check(f'{vp_name} privacy: a non-photo file gets a plain message', 'not a JPEG, PNG or WebP' in pg.inner_text('#ph-msg') and pg.is_hidden('#ph-before'), pg.inner_text('#ph-msg'))
+        pg.set_input_files('#ph-file', FX + '/notpdf.pdf'); pg.wait_for_timeout(600); check(f'{vp_name} privacy: a non-photo file gets a plain message', 'not a JPEG, PNG or WebP' in pg.inner_text('#ph-msg') and pg.is_hidden('#ph-before'), pg.inner_text('#ph-msg'))
         pg.set_input_files('#ph-file', FX + '/photo.heic'); pg.wait_for_function("document.getElementById('ph-msg').textContent.includes('HEIC')"); check(f'{vp_name} privacy: HEIC gets a clear message', 'HEIC' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg'))
         # damaged JPEG: keeps the first bytes only
         bad = f'{OUT}/downloads/damaged.jpg'; open(bad, 'wb').write(open(FX3 + '/gps.jpg', 'rb').read()[:300])
