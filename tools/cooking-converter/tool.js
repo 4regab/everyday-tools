@@ -95,7 +95,7 @@
 
   // ---- Scale ----
   const FR = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
-  const NUM = '(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+\\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\\d*\\.\\d+|\\d+)';
+  const NUM = '(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+\\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|[.,]\\d+|\\d+(?:[.,]\\d+)*)';
   const LEAD = new RegExp('^(\\s*)' + NUM + '(?:(\\s*[-–]\\s*)' + NUM + ')?');
   function parseQty(s) {
     s = s.trim();
@@ -104,7 +104,7 @@
     if ((m = s.match(/^(\d+)\/(\d+)$/))) return m[1] / m[2];
     if ((m = s.match(/^(\d+)\s*([½¼¾⅓⅔⅛])$/))) return +m[1] + FR[m[2]];
     if (FR[s]) return FR[s];
-    return parseFloat(s);
+    return num(s); // the shared number reader: 1,5 and 1.5 are 1.5, 1,000 is 1000
   }
   const FRACS = [[0, ''], [1 / 8, '1/8'], [1 / 4, '1/4'], [1 / 3, '1/3'], [3 / 8, '3/8'], [1 / 2, '1/2'], [5 / 8, '5/8'], [2 / 3, '2/3'], [3 / 4, '3/4'], [7 / 8, '7/8'], [1, '']];
   function fmtQty(x) {
@@ -115,11 +115,26 @@
     if (best[0] === 1) whole += 1;
     return ((whole ? String(whole) : '') + (whole && best[1] ? ' ' : '') + best[1]) || '0';
   }
+  // A number written with a decimal comma ("1,5", "0,5") is scaled with a decimal comma and no fractions.
+  const commaStyle = (s) => /,\d{1,2}$|^0?,\d+$/.test(s.trim());
+  function scaleOne(token, k) {
+    const q = parseQty(token);
+    if (!isFinite(q)) return null;
+    if (window.ET.parseNumber(token).ambiguous) ambiguous = ambiguous || token.trim();
+    return commaStyle(token) ? String(Number((q * k).toFixed(2))).replace('.', ',') : fmtQty(q * k);
+  }
+  let ambiguous = '';
   function updateScale() {
     const a = num($('serv-from').value), b = num($('serv-to').value), out = $('scaled');
     if (!(a > 0) || !(b > 0)) { out.textContent = window.ET.numError($('serv-from').value) || window.ET.numError($('serv-to').value) || 'Type the number of servings in both boxes.'; return; }
     const k = b / a;
-    out.textContent = $('recipe').value.split('\n').map((line) => line.replace(LEAD, (all, sp, n1, dash, n2) => sp + fmtQty(parseQty(n1) * k) + (n2 ? dash + fmtQty(parseQty(n2) * k) : ''))).join('\n');
+    ambiguous = '';
+    out.textContent = $('recipe').value.split('\n').map((line) => line.replace(LEAD, (all, sp, n1, dash, n2) => {
+      const a1 = scaleOne(n1, k), a2 = n2 ? scaleOne(n2, k) : '';
+      return a1 === null || a2 === null ? all : sp + a1 + (n2 ? dash + a2 : '');
+    })).join('\n');
+    $('scale-hint').textContent = window.ET.numHint(ambiguous);
+    $('scale-hint').hidden = !ambiguous;
   }
   ['serv-from', 'serv-to', 'recipe'].forEach((id) => $(id).addEventListener('input', updateScale));
   $('scale-copy').addEventListener('click', (e) => copy($('scaled').textContent, e.currentTarget));
