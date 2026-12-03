@@ -249,7 +249,7 @@
       let size = +t.getAttribute('font-size');
       while (t.getBBox().width > +t.getAttribute('data-maxw') && size > 2) { size -= 0.5; t.setAttribute('font-size', size); }
     }
-    sheet.className = land ? 'mx-auto max-w-2xl shadow' : 'mx-auto max-w-md shadow';
+    sheet.className = land ? 'paper mx-auto max-w-2xl shadow' : 'paper mx-auto max-w-md shadow';
     document.documentElement.style.setProperty('--pw', W + 'mm');
     document.documentElement.style.setProperty('--ph', H + 'mm');
     $('page-style').textContent = '@page { size: ' + W + 'mm ' + H + 'mm; margin: 0; }';
