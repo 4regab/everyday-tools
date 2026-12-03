@@ -7,7 +7,7 @@ Checks, at 390x844 (phone) and 1280x800 (desktop):
   - the pages still work with the network turned off after a first visit
 Saves a screenshot per page and tab in <out-dir>/shots and a results.json.
 """
-import json, os, re, sys, base64
+import json, os, re, sys, base64, subprocess
 from urllib.parse import urlparse
 sys.path.insert(0, os.environ.get('PYLIB') or os.environ.get('KIROCREW_SCRATCH', '') + '/pylib')
 from playwright.sync_api import sync_playwright, expect
@@ -36,7 +36,7 @@ def check(name, ok, detail=''):
 PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/cooking-converter/index.html'),
          ('qr', 'tools/qr-code-maker/index.html'), ('dates', 'tools/date-calculators/index.html'),
          ('designer', 'tools/designer-helpers/index.html'), ('cheats', 'tools/cheat-sheets/index.html'),
-         ('photo', 'tools/photo-size-fixer/index.html')]
+         ('photo', 'tools/photo-size-fixer/index.html'), ('print', 'tools/printables/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -338,7 +338,6 @@ def run_vp(p, vp_name, vp):
     # ---------- photo and file size fixer ----------
     if sel_ok('photo'):
         from PIL import Image
-        import subprocess
         pg = open_page('photo', 'tools/photo-size-fixer/index.html')
         pg.set_input_files('#img-file', FX + '/photo-big.jpg'); pg.wait_for_function("!document.getElementById('img-go').disabled")
         pg.fill('#img-kb', '150'); pg.click('#img-go'); pg.wait_for_function("!document.getElementById('img-dl').disabled", timeout=60000)
@@ -417,6 +416,59 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} photo: a damaged "PDF" gets a message, no crash', 'could not read' in pg.inner_text('#pdf-msg') and pg.is_disabled('#pdf-go'), pg.inner_text('#pdf-msg'))
         pg.close()
 
+    # ---------- printables ----------
+    if sel_ok('print'):
+        pg = open_page('print', 'tools/printables/index.html')
+        cnt = lambda sel: pg.locator('#sheet ' + sel).count()
+        check(f'{vp_name} print: graph paper 5 mm on A4 with 10 mm margin has 39 vertical and 56 horizontal lines', cnt('line[data-d=v]') == 39 and cnt('line[data-d=h]') == 56, (cnt('line[data-d=v]'), cnt('line[data-d=h]')))
+        check(f'{vp_name} print: A4 preview is 210 x 297 mm and @page says so', pg.get_attribute('#sheet svg', 'viewBox') == '0 0 210 297' and 'size: 210mm 297mm' in pg.text_content('#page-style') and 'margin: 0' in pg.text_content('#page-style'), pg.text_content('#page-style'))
+        pg.fill('#o-size', '10'); check(f'{vp_name} print: 10 mm squares give 20 x 28 lines', cnt('line[data-d=v]') == 20 and cnt('line[data-d=h]') == 28, (cnt('line[data-d=v]'), cnt('line[data-d=h]')))
+        pg.fill('#o-size', '5'); pg.fill('#margin', '20'); check(f'{vp_name} print: margin 20 mm gives 34 x 51 squares', pg.inner_text('#count') == '34 x 51 squares', pg.inner_text('#count')); pg.fill('#margin', '10')
+        pg.fill('#o-color', '#ff0000'); check(f'{vp_name} print: line color changes', pg.get_attribute('#sheet line', 'stroke') == '#ff0000')
+        pg.fill('#o-color', '#8fb8de')
+        pg.fill('#o-size', '0'); check(f'{vp_name} print: a size that is too small is raised to the 1.5 mm minimum', cnt('line[data-d=v]') > 100 and pg.get_attribute('#sheet svg', 'viewBox') == '0 0 210 297'); pg.fill('#o-size', '5')
+        pg.select_option('#paper', 'letter'); pg.select_option('#orient', 'l')
+        check(f'{vp_name} print: Letter landscape is 279.4 x 215.9 mm and @page follows', pg.get_attribute('#sheet svg', 'viewBox') == '0 0 279.4 215.9' and 'size: 279.4mm 215.9mm' in pg.text_content('#page-style'), pg.text_content('#page-style'))
+        pg.select_option('#paper', 'a4'); pg.select_option('#orient', 'p')
+        shot(pg, 'print', 'graph'); audit(pg, 'print')
+        # print preview: only the sheet shows, at paper size
+        pg.emulate_media(media='print')
+        w = pg.evaluate("document.querySelector('#sheet svg').getBoundingClientRect().width"); hid = pg.evaluate("[getComputedStyle(document.getElementById('site-header')).display, getComputedStyle(document.querySelector('main > section.card')).display, getComputedStyle(document.querySelector('main h1')).display]")
+        check(f'{vp_name} print: in print view the sheet is 210 mm wide ({w:.1f}px) and the page chrome is hidden', abs(w - 210 / 25.4 * 96) < 1 and hid == ['none', 'none', 'none'], (w, hid))
+        pg.emulate_media(media='null')
+        pdf_dir = f'{OUT}/downloads'
+        def print_pdf(name):
+            os.makedirs(pdf_dir, exist_ok=True)
+            f = f'{pdf_dir}/{vp_name}-print-{name}.pdf'; pg.pdf(path=f, prefer_css_page_size=True)
+            r = subprocess.run(['node', '-e', "const {PDFDocument}=require(process.argv[1]);PDFDocument.load(require('fs').readFileSync(process.argv[2])).then(d=>{const s=d.getPage(0).getSize();console.log(d.getPageCount()+' '+Math.round(s.width)+' '+Math.round(s.height))})", ROOT + '/vendor/pdf-lib/pdf-lib.min.js', f], capture_output=True, text=True)
+            return r.stdout.split()
+        check(f'{vp_name} print: graph paper prints to exactly 1 A4 portrait page (595 x 842 pt)', print_pdf('graph-a4') == ['1', '595', '842'])
+        pg.select_option('#paper', 'letter'); check(f'{vp_name} print: Letter prints to 1 page of 612 x 792 pt', print_pdf('graph-letter') == ['1', '612', '792']); pg.select_option('#paper', 'a4')
+        pg.select_option('#type', 'lined'); pg.fill('#o-gap', '8')
+        check(f'{vp_name} print: lined paper 8 mm has 34 lines and a margin line', cnt('line[data-d=h]') == 34 and cnt('line[data-d=margin]') == 1, (cnt('line[data-d=h]'), cnt('line[data-d=margin]')))
+        pg.uncheck('#o-mline'); check(f'{vp_name} print: margin line can be turned off', cnt('line[data-d=margin]') == 0)
+        check(f'{vp_name} print: lined paper prints to 1 page', print_pdf('lined') == ['1', '595', '842']); shot(pg, 'print', 'lined')
+        pg.select_option('#type', 'dots'); check(f'{vp_name} print: dot grid 5 mm has 39 x 56 = 2184 dots', cnt('circle') == 2184, cnt('circle')); check(f'{vp_name} print: dot grid prints to 1 page', print_pdf('dots') == ['1', '595', '842']); shot(pg, 'print', 'dots')
+        pg.select_option('#type', 'music'); check(f'{vp_name} print: music paper has 10 staves = 50 lines', cnt('line[data-d=staff]') == 50, cnt('line[data-d=staff]'))
+        pg.fill('#o-count', '40'); check(f'{vp_name} print: too many staves is limited to what fits', 'fit' in pg.inner_text('#count') and cnt('line[data-d=staff]') % 5 == 0 and cnt('line[data-d=staff]') < 200, pg.inner_text('#count'))
+        pg.fill('#o-count', '10'); check(f'{vp_name} print: music paper prints to 1 page', print_pdf('music') == ['1', '595', '842']); shot(pg, 'print', 'music')
+        pg.select_option('#type', 'planner'); check(f'{vp_name} print: planner switches to landscape with 8 boxes', pg.input_value('#orient') == 'l' and cnt('rect[data-cell]') == 8)
+        pg.fill('#o-date', '2026-12-07'); labels = pg.locator('#sheet text').evaluate_all('els => els.map(e => e.textContent)')
+        check(f'{vp_name} print: planner dates from Mon Dec 7 2026 (Monday, Dec 7 ... Sunday, Dec 13)', labels[1] == 'Monday, Dec 7' and labels[7] == 'Sunday, Dec 13' and labels[8] == 'Notes', labels)
+        pg.fill('#o-date', '2026-12-06'); labels = pg.locator('#sheet text').evaluate_all('els => els.map(e => e.textContent)'); check(f'{vp_name} print: a Sunday start date starts with Sunday, Dec 6', labels[1] == 'Sunday, Dec 6' and labels[2] == 'Monday, Dec 7', labels[:3])
+        pg.fill('#o-title', '<i>My week</i>'); check(f'{vp_name} print: planner title with HTML is shown as text', pg.locator('#sheet i').count() == 0 and pg.locator('#sheet text').first.text_content() == '<i>My week</i>')
+        check(f'{vp_name} print: planner prints to 1 A4 landscape page (842 x 595 pt)', print_pdf('planner') == ['1', '842', '595']); shot(pg, 'print', 'planner')
+        pg.select_option('#type', 'habit'); pg.fill('#o-rows', '5'); pg.fill('#o-days', '30'); check(f'{vp_name} print: habit tracker 5 habits x 30 days has 150 boxes', cnt('rect[data-box]') == 150, cnt('rect[data-box]'))
+        check(f'{vp_name} print: habit tracker prints to 1 landscape page', print_pdf('habit') == ['1', '842', '595']); shot(pg, 'print', 'habit')
+        pg.select_option('#type', 'certificate'); pg.fill('#o-name', '<b>Ana</b> & "Co"'); pg.fill('#o-body', 'For great work.\nSecond line')
+        nm = pg.locator('#sheet text[data-role=name]').text_content()
+        check(f'{vp_name} print: certificate shows the typed name exactly, HTML not run', nm == '<b>Ana</b> & "Co"' and pg.locator('#sheet b').count() == 0, nm)
+        check(f'{vp_name} print: certificate body has 2 lines', pg.locator('#sheet text[data-role=body]').count() == 2)
+        pg.fill('#o-title', 'X' * 80); tw = pg.evaluate("(() => { const t = document.querySelector('#sheet text[data-role=title]'); const s = document.querySelector('#sheet svg'); return [t.getBBox().width, s.viewBox.baseVal.width]; })()")
+        check(f'{vp_name} print: a very long title shrinks to fit inside the border', tw[0] < tw[1] - 20, tw); pg.fill('#o-title', 'Certificate of Achievement')
+        check(f'{vp_name} print: certificate prints to 1 landscape page', print_pdf('certificate') == ['1', '842', '595']); shot(pg, 'print', 'certificate'); audit(pg, 'print-certificate')
+        pg.close()
+
     # STEP2-SECTIONS-HERE
 
     # ---------- network and errors ----------
@@ -434,6 +486,7 @@ def run_vp(p, vp_name, vp):
         'designer': lambda g: (g.fill('#fg-hex', '#000') or g.fill('#bg-hex', '#fff') or True) and '21:1' in g.inner_text('#ratio'),
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
         'photo': lambda g: photo_smoke(g),
+        'print': lambda g: g.select_option('#type', 'dots') and g.locator('#sheet circle').count() == 2184,
     }
     # visit each page online once more (so the offline copy exists), let the offline worker take over, then cut the network
     for key, path in PAGES:

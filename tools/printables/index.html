@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Printables generator: graph paper, lined paper, dot grid, music staff, planner, certificate</title>
+  <meta name="description" content="Make printable graph paper, lined paper, dot grid, music staff paper, a weekly planner, a habit tracker and a certificate. Pick A4 or Letter and print. Nothing is uploaded.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+  <style>
+    #sheet svg { display: block; width: 100%; height: auto; background: #fff; }
+    @media print {
+      body > *:not(main) { display: none !important; }
+      main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+      main > *:not(#sheet-wrap) { display: none !important; }
+      #sheet-wrap { margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+      #sheet { max-width: none !important; width: var(--pw) !important; margin: 0 !important; box-shadow: none !important; }
+      #sheet svg { width: var(--pw) !important; height: calc(var(--ph) - 0.5mm) !important; border: 0 !important; }
+      html, body { background: #fff !important; }
+    }
+  </style>
+  <style id="page-style"></style>
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Printables generator</h1>
+    <p class="mt-2 text-stone-700">Graph paper, lined paper, dot grid, music staff paper, a weekly planner, a habit tracker and a certificate. Pick the paper, check the preview, then print.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <section class="card mt-6" aria-labelledby="opts-h">
+      <h2 id="opts-h" class="sr-only">Choose and adjust</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2"><label class="label" for="type">What do you want to print?</label>
+          <select class="field" id="type"></select></div>
+        <div><label class="label" for="paper">Paper</label>
+          <select class="field" id="paper"><option value="a4">A4 (210 x 297 mm)</option><option value="letter">US Letter (8.5 x 11 in)</option></select></div>
+        <div><label class="label" for="orient">Direction</label>
+          <select class="field" id="orient"><option value="p">Portrait (tall)</option><option value="l">Landscape (wide)</option></select></div>
+        <div><label class="label" for="margin">Margin (mm)</label>
+          <input class="field" id="margin" type="text" inputmode="decimal" value="10" autocomplete="off"></div>
+      </div>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2" id="fields"></div>
+      <p class="mt-3 text-sm text-red-800" id="problem" role="alert" hidden></p>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" class="btn" id="print">Print or save as PDF</button>
+        <span class="hint" id="count"></span>
+      </div>
+      <p class="hint mt-3">In the print window, choose paper size <span id="paper-name">A4</span>, margins None, scale 100%, and turn off Headers and footers. To save a PDF, choose Save as PDF as the printer.</p>
+    </section>
+
+    <section class="mt-6 rounded-xl border border-stone-400 bg-stone-200 p-2 sm:p-4" id="sheet-wrap" aria-labelledby="prev-h">
+      <h2 id="prev-h" class="sr-only">Preview</h2>
+      <div id="sheet" class="mx-auto max-w-md shadow"></div>
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">The page draws the sheet as a vector picture at the real paper size, so lines stay sharp at any printer quality. Printing uses your browser's own print window, which can also save a PDF. The paper size is set for you in the print window. Most printers cannot print right to the edge, so keep a margin of 5 mm or more. Check the preview, then print one page to test it.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>

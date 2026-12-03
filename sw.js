@@ -6,6 +6,7 @@ const CACHE = 'everyday-tools-v2';
 // Step 1 pages are saved when first opened. Missing files are skipped, not fatal.
 const PRECACHE = [
   'tools/photo-size-fixer/', 'tools/photo-size-fixer/index.html', 'tools/photo-size-fixer/tool.js', 'tools/photo-size-fixer/crop.js', 'tools/photo-size-fixer/pdf.js',
+  'tools/printables/', 'tools/printables/index.html', 'tools/printables/tool.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/pdf-lib/pdf-lib.min.js',
 ];
 
