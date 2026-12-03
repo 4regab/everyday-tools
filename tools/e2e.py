@@ -38,7 +38,8 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('designer', 'tools/designer-helpers/index.html'), ('cheats', 'tools/cheat-sheets/index.html'),
          ('photo', 'tools/photo-size-fixer/index.html'), ('print', 'tools/printables/index.html'),
          ('gpa', 'tools/gpa-calculator/index.html'),
-         ('free', 'tools/freelancer-kit/index.html')]
+         ('free', 'tools/freelancer-kit/index.html'),
+         ('cv', 'tools/cv-builder/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -575,6 +576,62 @@ def run_vp(p, vp_name, vp):
         check(f'{vp_name} free: no-advice note is on both tabs', 'not tax, legal or accounting advice' in T('#p-rate') and 'not tax, legal or accounting advice' in T('main > p'))
         shot(pg, 'free', 'rate'); audit(pg, 'free-rate'); pg.close()
 
+    # ---------- CV builder ----------
+    if sel_ok('cv'):
+        pg = open_page('cv', 'tools/cv-builder/index.html')
+        pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector('#cv h3')
+        T = lambda i: pg.inner_text(i)
+        check(f'{vp_name} cv: empty CV shows a placeholder name, no crash', T('#cv h3') == 'Your name')
+        pg.fill('#cv-name', 'Ana Reyes'); pg.fill('#cv-title', 'Data Analyst'); pg.fill('#cv-email', 'ana@example.com'); pg.fill('#cv-phone', '+63 917 123 4567'); pg.fill('#cv-loc', 'Manila, Philippines'); pg.fill('#cv-link', 'example.com/ana')
+        pg.fill('#cv-summary', 'Analyst with 5 years of experience.\nLoves clean data.')
+        pg.fill('#exp-role-0', 'Senior Analyst'); pg.fill('#exp-org-0', 'Acme Corp'); pg.fill('#exp-dates-0', '2021 - Present'); pg.fill('#exp-place-0', 'Remote'); pg.fill('#exp-bullets-0', 'Built dashboards used by 40 people\nCut report time by 60%\n\nTrained 3 juniors')
+        pg.fill('#edu-degree-0', 'BS Statistics'); pg.fill('#edu-school-0', 'University of Manila'); pg.fill('#edu-dates-0', '2015 - 2019'); pg.fill('#edu-details-0', 'Graduated with honors')
+        pg.fill('#cv-skills', 'Excel, SQL\nPython,  '); pg.click('#proj-add'); pg.fill('#proj-name-0', 'Sales dashboard'); pg.fill('#proj-link-0', 'example.com/dash'); pg.fill('#proj-desc-0', 'Open dashboard for sales data')
+        check(f'{vp_name} cv: preview shows the name, title and contact line exactly', T('#cv h3') == 'Ana Reyes' and 'Data Analyst' in T('#cv') and 'ana@example.com | +63 917 123 4567 | Manila, Philippines | example.com/ana' in T('#cv'), T('#cv'))
+        heads = pg.locator('#cv h4').all_inner_texts(); check(f'{vp_name} cv: standard headings in order', [h.lower() for h in heads] == ['summary', 'experience', 'education', 'skills', 'projects'], heads)
+        lis = pg.locator('#cv li').all_inner_texts(); check(f'{vp_name} cv: 3 bullets from the 3 non-empty lines', lis == ['Built dashboards used by 40 people', 'Cut report time by 60%', 'Trained 3 juniors'], lis)
+        cvt = T('#cv'); check(f'{vp_name} cv: job, dates, school, skills and project text are shown exactly', all(s in cvt for s in ['Senior Analyst, Acme Corp', '2021 - Present', 'Remote', 'BS Statistics, University of Manila', '2015 - 2019', 'Graduated with honors', 'Excel, SQL, Python', 'Sales dashboard', 'example.com/dash', 'Open dashboard for sales data', 'Analyst with 5 years of experience.']), cvt)
+        pg.fill('#exp-role-0', '<script>window.__x=1</script><b>Lead</b> & "Co"')
+        check(f'{vp_name} cv: HTML typed in is shown as text, not run', pg.locator('#cv script').count() == 0 and pg.locator('#cv b').count() == 0 and '<script>window.__x=1</script><b>Lead</b> & "Co"' in T('#cv') and pg.evaluate('window.__x') is None)
+        pg.fill('#exp-role-0', 'Senior Analyst')
+        check(f'{vp_name} cv: preview is one column of plain text (no table, picture or svg)', pg.locator('#cv table, #cv img, #cv svg, #cv canvas').count() == 0)
+        fam = {}
+        for tpl in ['classic', 'modern', 'compact']:
+            pg.select_option('#cv-template', tpl)
+            fam[tpl] = pg.evaluate("[getComputedStyle(document.getElementById('cv')).fontFamily, getComputedStyle(document.querySelector('#cv h3')).fontSize, getComputedStyle(document.querySelector('#cv h4')).color]")
+            check(f'{vp_name} cv: template {tpl} keeps all the text', 'Ana Reyes' in T('#cv') and 'Acme Corp' in T('#cv'))
+            shot(pg, 'cv', tpl)
+        check(f'{vp_name} cv: the 3 templates look different', len({str(v) for v in fam.values()}) == 3, fam)
+        pg.select_option('#cv-template', 'classic')
+        audit(pg, 'cv')
+        pg.emulate_media(media='print'); hid = pg.evaluate("[getComputedStyle(document.getElementById('cv-name')).display === 'none' || getComputedStyle(document.getElementById('cv-name').closest('section')).display, getComputedStyle(document.getElementById('cv-wrap')).display]"); pg.emulate_media(media='null')
+        check(f'{vp_name} cv: in print view only the CV shows', hid == ['none', 'block'], hid)
+        f = f'{OUT}/downloads/{vp_name}-cv.pdf'; pg.pdf(path=f, format='A4', prefer_css_page_size=True); raw = open(f, 'rb').read()
+        r = subprocess.run(['node', '-e', "const {PDFDocument}=require(process.argv[1]);PDFDocument.load(require('fs').readFileSync(process.argv[2])).then(d=>console.log(d.getPageCount()))", ROOT + '/vendor/pdf-lib/pdf-lib.min.js', f], capture_output=True, text=True)
+        check(f'{vp_name} cv: CV prints to 1 page as real text', r.stdout.strip() == '1' and b'/ToUnicode' in raw and b'/Subtype /Image' not in raw and b'/Subtype/Image' not in raw, (r.stdout, len(raw)))
+        # autosave
+        pg.wait_for_timeout(600)
+        stored = pg.evaluate("localStorage.getItem('everyday-tools:cv')")
+        check(f'{vp_name} cv: autosave keeps the CV in this browser without pressing anything', stored is not None and 'Ana Reyes' in stored, (stored or '')[:80])
+        pg.reload(); pg.wait_for_selector('#cv h3')
+        check(f'{vp_name} cv: reopening restores every field and says so', pg.input_value('#cv-name') == 'Ana Reyes' and pg.input_value('#exp-bullets-0').count('\n') == 3 and pg.input_value('#proj-name-0') == 'Sales dashboard' and 'Loaded your saved CV' in T('#cv-store') and '2021 - Present' in T('#cv'), T('#cv-store'))
+        # file save
+        with pg.expect_download() as d: pg.click('#cv-export')
+        jf = f'{OUT}/downloads/{vp_name}-cv.json'; d.value.save_as(jf); data = json.load(open(jf))
+        check(f'{vp_name} cv: Save as a file gives JSON with the CV ({d.value.suggested_filename})', data['contact']['name'] == 'Ana Reyes' and data['exp'][0]['org'] == 'Acme Corp' and data['app'] == 'everyday-tools-cv', list(data))
+        pg.click('#cv-delete'); check(f'{vp_name} cv: Delete my saved data removes the saved copy', pg.evaluate("localStorage.getItem('everyday-tools:cv')") is None and 'Deleted' in T('#cv-store'), T('#cv-store'))
+        pg.reload(); pg.wait_for_selector('#cv h3'); check(f'{vp_name} cv: after delete a reload starts empty', pg.input_value('#cv-name') == '' and T('#cv h3') == 'Your name')
+        check(f'{vp_name} cv: nothing came back into storage after delete and reload', pg.evaluate("localStorage.getItem('everyday-tools:cv')") is None)
+        pg.set_input_files('#cv-import', jf); pg.wait_for_function("document.getElementById('cv-name').value === 'Ana Reyes'")
+        check(f'{vp_name} cv: opening the saved file brings everything back', T('#cv h3') == 'Ana Reyes' and 'Trained 3 juniors' in T('#cv') and 'Sales dashboard' in T('#cv') and pg.input_value('#cv-skills') == 'Excel, SQL\nPython,  ')
+        pg.set_input_files('#cv-import', FX + '/notpdf.pdf'); check(f'{vp_name} cv: a wrong file gives a clear message, CV unchanged', pg.is_visible('#cv-file-msg') and 'not valid JSON' in T('#cv-file-msg') and pg.input_value('#cv-name') == 'Ana Reyes', T('#cv-file-msg'))
+        evil = f'{OUT}/downloads/evil-cv.json'; open(evil, 'w').write(json.dumps({'template': 'evil', 'contact': {'name': 123, 'email': ['x']}, 'exp': 'nope', 'edu': [None, 5, {'degree': '<b>x</b>'}], 'proj': {'a': 1}, '__proto__': {'polluted': 1}}))
+        pg.set_input_files('#cv-import', evil); pg.wait_for_function("document.getElementById('cv-name').value === ''")
+        check(f'{vp_name} cv: a strange file does not crash; bad parts are dropped, text stays text', T('#cv h3') == 'Your name' and pg.input_value('#cv-template') == 'classic' and pg.locator('#cv b').count() == 0 and '<b>x</b>' in T('#cv') and pg.evaluate('({}).polluted') is None, T('#cv'))
+        big = f'{OUT}/downloads/big-cv.json'; open(big, 'w').write('{"summary":"' + 'a' * 1_100_000 + '"}')
+        pg.set_input_files('#cv-import', big); check(f'{vp_name} cv: a file over 1 MB is refused with a message', 'too big' in T('#cv-file-msg'), T('#cv-file-msg'))
+        shot(pg, 'cv', 'end'); pg.close()
+
     # STEP2-SECTIONS-HERE
 
     # ---------- network and errors ----------
@@ -593,6 +650,7 @@ def run_vp(p, vp_name, vp):
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
         'photo': lambda g: photo_smoke(g),
         'free': lambda g: (g.fill('#it-desc-0', 'x') or g.fill('#it-price-0', '10') or True) and '$10.00' in g.inner_text('#invoice'),
+        'cv': lambda g: (g.fill('#cv-name', 'Offline Ana') or True) and g.inner_text('#cv h3') == 'Offline Ana',
         'gpa': lambda g: (g.click('#t-final') or True) and g.inner_text('#f-result') == 'You need 92.0% on the final exam',
         'print': lambda g: g.select_option('#type', 'dots') and g.locator('#sheet circle').count() == 2184,
     }

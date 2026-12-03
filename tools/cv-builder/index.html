@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CV builder: plain ATS-friendly CV templates, print to PDF</title>
+  <meta name="description" content="Build a plain one-column CV that job application systems can read. Pick one of 3 templates, see a live preview, print to PDF, and save or open your CV as a file. Free, no sign-up.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+  <style>
+    @page { margin: 14mm; }
+    @media print {
+      body > *:not(main) { display: none !important; }
+      main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+      main > *:not(#cv-wrap) { display: none !important; }
+      #cv-wrap { margin: 0 !important; padding: 0 !important; }
+      #cv { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+      html, body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">CV builder</h1>
+    <p class="mt-2 text-stone-700">A plain, one-column CV that job application systems can read. Fill in the form, check the preview, then print it to PDF.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <section class="card mt-6" aria-labelledby="save-h">
+      <h2 id="save-h" class="text-lg font-bold">Your CV is saved in this browser as you type</h2>
+      <p class="hint mt-1" id="cv-store" role="status">Autosave is on. The copy stays on this device only. Nothing is uploaded.</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" class="btn-2" id="cv-delete">Delete my saved data</button>
+        <button type="button" class="btn-2" id="cv-export">Save as a file (.json)</button>
+      </div>
+      <div class="mt-3 max-w-sm"><label class="label" for="cv-import">Open a saved file (.json)</label>
+        <input class="field" id="cv-import" type="file" accept="application/json,.json"></div>
+      <p class="mt-2 text-sm text-red-800" id="cv-file-msg" role="alert" hidden></p>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="t-h">
+      <h2 id="t-h" class="text-lg font-bold">Template</h2>
+      <div class="mt-2 max-w-sm"><label class="label" for="cv-template">Look of the CV</label>
+        <select class="field" id="cv-template">
+          <option value="classic">Classic: serif, centered name</option>
+          <option value="modern">Modern: sans-serif, color headings</option>
+          <option value="compact">Compact: smaller text, fits more</option>
+        </select></div>
+      <p class="hint mt-2">All three are one column, with normal text and standard headings. No pictures, icons, tables or text boxes, which application systems can misread.</p>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="c-h">
+      <h2 id="c-h" class="text-lg font-bold">Contact</h2>
+      <div class="mt-2 grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="cv-name">Full name</label><input class="field" id="cv-name" type="text" maxlength="100" autocomplete="off"></div>
+        <div><label class="label" for="cv-title">Job title (optional)</label><input class="field" id="cv-title" type="text" maxlength="100" autocomplete="off"></div>
+        <div><label class="label" for="cv-email">Email</label><input class="field" id="cv-email" type="text" maxlength="100" autocomplete="off"></div>
+        <div><label class="label" for="cv-phone">Phone</label><input class="field" id="cv-phone" type="text" maxlength="40" autocomplete="off"></div>
+        <div><label class="label" for="cv-loc">City and country</label><input class="field" id="cv-loc" type="text" maxlength="100" autocomplete="off"></div>
+        <div><label class="label" for="cv-link">Website or LinkedIn (optional)</label><input class="field" id="cv-link" type="text" maxlength="150" autocomplete="off"></div>
+      </div>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="s-h">
+      <h2 id="s-h" class="text-lg font-bold">Summary</h2>
+      <div class="mt-2"><label class="label" for="cv-summary">Two or three sentences about you</label><textarea class="field" id="cv-summary" rows="4" maxlength="1500"></textarea></div>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="e-h">
+      <h2 id="e-h" class="text-lg font-bold">Experience</h2>
+      <div class="mt-2 space-y-3" id="exp-list"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="exp-add">Add a job</button></div>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="ed-h">
+      <h2 id="ed-h" class="text-lg font-bold">Education</h2>
+      <div class="mt-2 space-y-3" id="edu-list"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="edu-add">Add education</button></div>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="sk-h">
+      <h2 id="sk-h" class="text-lg font-bold">Skills</h2>
+      <div class="mt-2"><label class="label" for="cv-skills">Skills, separated by commas or new lines</label><textarea class="field" id="cv-skills" rows="3" maxlength="1000"></textarea></div>
+    </section>
+
+    <section class="card mt-6" aria-labelledby="p-h">
+      <h2 id="p-h" class="text-lg font-bold">Projects</h2>
+      <div class="mt-2 space-y-3" id="proj-list"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="proj-add">Add a project</button></div>
+    </section>
+
+    <div class="mt-6"><button type="button" class="btn" id="cv-print">Print or save as PDF</button>
+      <p class="hint mt-2">In the print window, turn off Headers and footers, and pick Save as PDF as the printer to get a PDF. Text stays selectable.</p></div>
+
+    <section class="mt-6" id="cv-wrap" aria-labelledby="pv-h">
+      <h2 id="pv-h" class="text-lg font-bold">Preview</h2>
+      <article id="cv" class="mt-2 rounded-xl border border-stone-400 bg-white p-4 text-sm text-stone-900 shadow-sm sm:p-8" aria-label="CV preview"></article>
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">Type in the form and the CV below it updates. Everything you type is shown as plain text, so nothing you paste can change the page. Your CV is saved in this browser as you type, so you can come back later. Press Delete my saved data to remove it. You can also save the CV as a small file and open it again on this or another device. Printing uses your browser's print window, which can save a PDF. A one-column layout with standard headings (Summary, Experience, Education, Skills, Projects) is easiest for application systems to read. Put one achievement on each line of a job.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>
