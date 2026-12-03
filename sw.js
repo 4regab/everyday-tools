@@ -7,6 +7,7 @@ const CACHE = 'everyday-tools-v2';
 const PRECACHE = [
   'tools/photo-size-fixer/', 'tools/photo-size-fixer/index.html', 'tools/photo-size-fixer/tool.js', 'tools/photo-size-fixer/crop.js', 'tools/photo-size-fixer/pdf.js',
   'tools/printables/', 'tools/printables/index.html', 'tools/printables/tool.js',
+  'tools/study-kit/', 'tools/study-kit/index.html', 'tools/study-kit/tool.js',
   'tools/cv-builder/', 'tools/cv-builder/index.html', 'tools/cv-builder/tool.js',
   'tools/freelancer-kit/', 'tools/freelancer-kit/index.html', 'tools/freelancer-kit/tool.js',
   'tools/gpa-calculator/', 'tools/gpa-calculator/index.html', 'tools/gpa-calculator/tool.js',

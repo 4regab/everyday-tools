@@ -39,7 +39,8 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('photo', 'tools/photo-size-fixer/index.html'), ('print', 'tools/printables/index.html'),
          ('gpa', 'tools/gpa-calculator/index.html'),
          ('free', 'tools/freelancer-kit/index.html'),
-         ('cv', 'tools/cv-builder/index.html')]
+         ('cv', 'tools/cv-builder/index.html'),
+         ('study', 'tools/study-kit/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -632,6 +633,87 @@ def run_vp(p, vp_name, vp):
         pg.set_input_files('#cv-import', big); check(f'{vp_name} cv: a file over 1 MB is refused with a message', 'too big' in T('#cv-file-msg'), T('#cv-file-msg'))
         shot(pg, 'cv', 'end'); pg.close()
 
+    # ---------- study kit ----------
+    if sel_ok('study'):
+        pg = open_page('study', 'tools/study-kit/index.html')
+        pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector('#fc-notes')
+        T = lambda i: pg.inner_text(i)
+        pg.fill('#fc-notes', 'Mitosis - how a cell divides\nH2O\tWater\nParis, Capital of France, a big city\nwell-known - famous\nthis line has no separator'); pg.click('#fc-make')
+        check(f'{vp_name} study: 4 notes lines make 4 cards (dash, tab, comma, hyphen word) and 1 bad line is reported', T('#fc-msg').startswith('4 cards made.') and 'Skipped 1 line' in T('#fc-msg') and 'this line has no separator' in T('#fc-msg'), T('#fc-msg'))
+        check(f'{vp_name} study: card 1 of 4 shows the term', T('#fc-count') == 'Card 1 of 4' and T('#fc-text') == 'Mitosis' and pg.text_content('#fc-side') == 'Term')
+        pg.click('#fc-card'); check(f'{vp_name} study: pressing the card flips to the definition', T('#fc-text') == 'how a cell divides' and pg.text_content('#fc-side') == 'Definition')
+        pg.click('#fc-next'); check(f'{vp_name} study: next card is the tab-separated one, shown on the term side', T('#fc-text') == 'H2O' and pg.text_content('#fc-side') == 'Term')
+        pg.click('#fc-card'); check(f'{vp_name} study: tab card definition is Water', T('#fc-text') == 'Water')
+        pg.click('#fc-next'); pg.click('#fc-card'); check(f'{vp_name} study: comma card splits at the first comma', T('#fc-text') == 'Capital of France, a big city', T('#fc-text'))
+        pg.click('#fc-next'); pg.click('#fc-card'); check(f'{vp_name} study: "well-known - famous" splits at the spaced dash', T('#fc-text') == 'famous')
+        pg.click('#fc-next'); check(f'{vp_name} study: next on the last card wraps to card 1', T('#fc-count') == 'Card 1 of 4')
+        pg.click('#fc-prev'); check(f'{vp_name} study: previous on card 1 wraps to card 4', T('#fc-count') == 'Card 4 of 4')
+        pg.click('#fc-next'); pg.click('#fc-known'); check(f'{vp_name} study: marking known counts it and moves on', T('#fc-progress') == 'Known: 1 of 4 cards' and T('#fc-count') == 'Card 2 of 4', (T('#fc-progress'), T('#fc-count')))
+        pg.click('#fc-prev'); check(f'{vp_name} study: a known card offers to un-mark it', T('#fc-known') == 'Mark as not known' and pg.get_attribute('#fc-known', 'aria-pressed') == 'true')
+        shot(pg, 'study', 'cards'); audit(pg, 'study')
+        pg.reload(); pg.wait_for_selector('#fc-notes')
+        check(f'{vp_name} study: reload restores notes, cards and known progress', pg.input_value('#fc-notes').startswith('Mitosis') and T('#fc-progress') == 'Known: 1 of 4 cards' and 'Loaded your saved cards' in T('#fc-msg'), T('#fc-msg'))
+        pg.check('#fc-hide'); check(f'{vp_name} study: hiding known cards leaves 3 to study', T('#fc-count') == 'Card 1 of 3', T('#fc-count'))
+        for _ in range(3):
+            pg.click('#fc-known')
+        check(f'{vp_name} study: all known shows a done message', 'know all' in T('#fc-count') and T('#fc-progress') == 'Known: 4 of 4 cards' and pg.is_disabled('#fc-known'), T('#fc-count'))
+        pg.click('#fc-reset'); pg.uncheck('#fc-hide'); check(f'{vp_name} study: Start progress again clears the marks', T('#fc-progress') == 'Known: 0 of 4 cards')
+        pg.fill('#fc-notes', '\n'.join(f'term{i} - def{i}' for i in range(12))); pg.click('#fc-make')
+        seq = lambda: [(pg.click('#fc-next') or T('#fc-text')) for _ in range(12)]
+        first = [T('#fc-text')] + seq()[:-1]
+        pg.click('#fc-shuffle'); after = [T('#fc-text')] + seq()[:-1]
+        check(f'{vp_name} study: shuffle keeps the same 12 cards in a different order', sorted(first) == sorted(after) and first != after and len(set(after)) == 12, (first, after))
+        pg.fill('#fc-notes', '<b>x</b> - <i onclick="window.__y=1">y</i>'); pg.click('#fc-make')
+        check(f'{vp_name} study: HTML in notes is shown as text', pg.locator('#fc-card b, #fc-card i').count() == 0 and T('#fc-text') == '<b>x</b>')
+        pg.fill('#fc-notes', '\n'.join(f't{i} - d{i}' for i in range(600))); pg.click('#fc-make'); check(f'{vp_name} study: 600 lines are capped at 500 cards with a message', T('#fc-count') == 'Card 1 of 500' and 'first 500' in T('#fc-msg'), T('#fc-msg'))
+        pg.fill('#fc-notes', ''); pg.click('#fc-make'); check(f'{vp_name} study: empty notes gives a helpful message and hides the cards', 'No cards yet' in T('#fc-msg') and pg.is_hidden('#fc-study'))
+        pg.fill('#fc-notes', 'a - b'); pg.click('#fc-make'); pg.click('#fc-delete')
+        check(f'{vp_name} study: Delete my saved data clears notes and storage', pg.evaluate("localStorage.getItem('everyday-tools:flashcards')") is None and pg.input_value('#fc-notes') == '' and pg.is_hidden('#fc-study') and 'Deleted' in T('#fc-msg'))
+        # exam planner
+        pg.click('#t-plan')
+        pg.fill('#ex-start', '2026-12-03'); pg.fill('#ex-date', '2026-12-10'); pg.fill('#ex-hours', '2'); pg.click('#ex-make')
+        items = pg.locator('#ex-plan li').all_inner_texts()
+        check(f'{vp_name} study: planner makes one line for each of the 7 days before the exam', len(items) == 7 and items[0].startswith('Thu, Dec 3') and items[6].startswith('Wed, Dec 9'), items)
+        check(f'{vp_name} study: topics are spread in order, 2 h a day, last day is revision', items[0].endswith('Chapter 1: Cells (2 h)') and items[1].endswith('Chapter 1: Cells (2 h)') and 'Chapter 2: Genetics (2 h)' in items[2] and 'Chapter 3: Evolution (2 h)' in items[5] and 'Revision' in items[6], items)
+        hours = {}
+        for it in items[:6]:
+            import re as _re
+            for name, h in _re.findall(r'(Chapter \d: \w+) \(([\d.]+) h\)', it): hours[name] = hours.get(name, 0) + float(h)
+        check(f'{vp_name} study: each topic gets 4 hours in total', hours == {'Chapter 1: Cells': 4.0, 'Chapter 2: Genetics': 4.0, 'Chapter 3: Evolution': 4.0}, hours)
+        check(f'{vp_name} study: summary says 7 days and 12 study hours', T('#ex-summary').startswith('7 days to plan, 12 study hours plus a revision day'), T('#ex-summary'))
+        pg.fill('#ex-hours', '1.5'); pg.fill('#ex-topics', 'A\nB\nC\nD'); pg.click('#ex-make'); items = pg.locator('#ex-plan li').all_inner_texts()
+        check(f'{vp_name} study: 4 topics over 6 study days at 1.5 h give every day a plan and 9 h in total', len(items) == 7 and all(': ' in i and len(i.split(': ', 1)[1]) > 3 for i in items) and sum(float(h) for it in items[:6] for h in __import__('re').findall(r'\(([\d.]+) h\)', it)) == 9.0, items)
+        pg.fill('#ex-start', '2026-12-09'); pg.fill('#ex-hours', '1'); pg.fill('#ex-topics', 'A\nB\nC\nD\nE'); pg.click('#ex-make'); items = pg.locator('#ex-plan li').all_inner_texts()
+        check(f'{vp_name} study: one day left and too many topics warns which are left out', len(items) == 1 and 'Not enough time' in T('#ex-problem') and 'C; D; E' in T('#ex-problem'), (items, T('#ex-problem')))
+        pg.fill('#ex-date', '2026-12-09'); pg.click('#ex-make'); check(f'{vp_name} study: exam date not after the first day gives a message', 'must be after' in T('#ex-problem') and pg.locator('#ex-plan li').count() == 0)
+        pg.fill('#ex-date', '2027-12-09'); pg.click('#ex-make'); check(f'{vp_name} study: more than 120 days gives a message', '120 days' in T('#ex-problem'))
+        pg.fill('#ex-date', '2026-12-20'); pg.fill('#ex-hours', '0'); pg.click('#ex-make'); check(f'{vp_name} study: 0 hours gives a message', 'from 0.5 to 16' in T('#ex-problem'))
+        pg.fill('#ex-hours', '2'); pg.fill('#ex-topics', '<b>Bold</b>'); pg.click('#ex-make'); check(f'{vp_name} study: topic with HTML is shown as text', pg.locator('#ex-plan b').count() == 0 and '<b>Bold</b>' in T('#ex-plan'))
+        pg.fill('#ex-topics', ''); pg.click('#ex-make'); check(f'{vp_name} study: no topics gives a message', 'at least one topic' in T('#ex-problem'))
+        shot(pg, 'study', 'plan'); audit(pg, 'study-plan'); pg.close()
+
+        # pomodoro with a fake clock so a minute takes no time
+        pg = ctx.new_page(); errs2 = []
+        pg.on('pageerror', lambda e: errs2.append(str(e)))
+        pg.add_init_script("window.__beeps = 0; const AC = window.AudioContext; window.AudioContext = class extends AC { createOscillator() { window.__beeps++; return super.createOscillator(); } };")
+        pg.clock.install(); pg.goto(BASE + 'tools/study-kit/index.html#timer'); pg.wait_for_selector('#site-header a'); pg.click('#t-timer')
+        T = lambda i: pg.inner_text(i)
+        check(f'{vp_name} study: timer starts at 25:00, Focus, Round 1', T('#pm-time') == '25:00' and T('#pm-phase') == 'Focus' and T('#pm-round') == 'Round 1')
+        pg.click('#pm-start'); pg.clock.run_for(3000); check(f'{vp_name} study: after 3 seconds the timer reads 24:57 (counts down)', T('#pm-time') == '24:57' and T('#pm-start') == 'Pause', T('#pm-time'))
+        check(f'{vp_name} study: the tab title shows the time left', pg.title().startswith('24:57 Focus'), pg.title())
+        pg.click('#pm-start'); pg.clock.run_for(10000); check(f'{vp_name} study: pause holds the time', T('#pm-time') == '24:57' and T('#pm-start') == 'Resume', T('#pm-time'))
+        pg.click('#pm-start'); pg.clock.run_for(2000); check(f'{vp_name} study: resume continues from 24:55', T('#pm-time') == '24:55', T('#pm-time'))
+        pg.click('#pm-reset'); pg.fill('#pm-work', '1'); pg.fill('#pm-break', '1'); check(f'{vp_name} study: changing minutes updates the display (01:00)', T('#pm-time') == '01:00')
+        pg.click('#pm-start'); pg.clock.run_for(60000 + 500)
+        check(f'{vp_name} study: after the focus minute it switches to Break with a beep', T('#pm-phase') == 'Break' and T('#pm-time') in ('00:59', '01:00') and pg.evaluate('window.__beeps') == 2, (T('#pm-phase'), T('#pm-time'), pg.evaluate('window.__beeps')))
+        pg.clock.run_for(60000); check(f'{vp_name} study: after the break it is Focus again, Round 2, 2 more beeps', T('#pm-phase') == 'Focus' and T('#pm-round') == 'Round 2' and pg.evaluate('window.__beeps') == 4, (T('#pm-phase'), T('#pm-round'), pg.evaluate('window.__beeps')))
+        pg.uncheck('#pm-beep'); b0 = pg.evaluate('window.__beeps'); pg.clock.run_for(61000); check(f'{vp_name} study: with the beep turned off there is no sound', pg.evaluate('window.__beeps') == b0 and T('#pm-phase') == 'Break')
+        pg.click('#pm-skip'); check(f'{vp_name} study: Skip jumps to the next phase', T('#pm-phase') == 'Focus' and T('#pm-round') == 'Round 3')
+        pg.click('#pm-reset'); check(f'{vp_name} study: Reset goes back to Focus, Round 1', T('#pm-phase') == 'Focus' and T('#pm-round') == 'Round 1' and T('#pm-time') == '01:00' and pg.title() == 'Study kit: flashcards from your notes, exam planner and Pomodoro timer | Everyday Tools', pg.title())
+        pg.fill('#pm-work', '0'); pg.click('#pm-start'); check(f'{vp_name} study: bad minutes gives a message and does not start', pg.is_visible('#pm-problem') and T('#pm-start') == 'Start', T('#pm-problem'))
+        check(f'{vp_name} study: page says browsers may slow timers in background tabs', 'slow down timers' in T('#p-timer'))
+        pg.fill('#pm-work', '25'); shot(pg, 'study', 'timer'); audit(pg, 'study-timer'); check(f'{vp_name} study: no script errors in the timer', not errs2, errs2); pg.close()
+
     # STEP2-SECTIONS-HERE
 
     # ---------- network and errors ----------
@@ -650,6 +732,7 @@ def run_vp(p, vp_name, vp):
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
         'photo': lambda g: photo_smoke(g),
         'free': lambda g: (g.fill('#it-desc-0', 'x') or g.fill('#it-price-0', '10') or True) and '$10.00' in g.inner_text('#invoice'),
+        'study': lambda g: (g.fill('#fc-notes', 'a - b') or g.click('#fc-make') or True) and g.inner_text('#fc-text') == 'a',
         'cv': lambda g: (g.fill('#cv-name', 'Offline Ana') or True) and g.inner_text('#cv h3') == 'Offline Ana',
         'gpa': lambda g: (g.click('#t-final') or True) and g.inner_text('#f-result') == 'You need 92.0% on the final exam',
         'print': lambda g: g.select_option('#type', 'dots') and g.locator('#sheet circle').count() == 2184,
