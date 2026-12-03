@@ -15,12 +15,35 @@
   const mb = (b) => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1024 / 1024).toFixed(1) + ' MB');
   const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
+  // Some browsers never answer decodeAudioData for a file they cannot read, so waiting stops after 20 seconds.
+  const DECODE_MS = 20000;
+  const SLOW_MSG = 'This browser could not read this file in time. Try a smaller WAV or MP3 file, or use Chrome or Edge.';
   async function decode(file) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('This browser cannot read audio files.');
     const data = await file.arrayBuffer();
     const c = new AC();
-    try { return await c.decodeAudioData(data); } finally { c.close().catch(() => {}); }
+    let timer;
+    const work = c.decodeAudioData(data);
+    work.catch(() => {}); // an answer that comes after the time limit is ignored
+    try {
+      return await Promise.race([work, new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('slow'), { slow: true })), DECODE_MS); })]);
+    } finally { clearTimeout(timer); c.close().catch(() => {}); }
+  }
+
+  // The real container of a file, from its first bytes (the name can be wrong). Used to say what the browser failed to read.
+  async function containerName(file) {
+    const h = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+    const t = (a, n) => String.fromCharCode(...h.slice(a, a + n));
+    if (t(4, 4) === 'ftyp') return t(8, 4) === 'qt  ' ? 'MOV' : /^M4[AB] /.test(t(8, 4)) ? 'M4A' : 'MP4';
+    if (h[0] === 0x1a && h[1] === 0x45 && h[2] === 0xdf && h[3] === 0xa3) return t(0, 64).includes('webm') ? 'WebM' : 'MKV';
+    if (t(0, 4) === 'OggS') return 'Ogg';
+    if (t(0, 4) === 'RIFF' && t(8, 4) === 'WAVE') return 'WAV';
+    if (t(0, 4) === 'RIFF' && t(8, 4) === 'AVI ') return 'AVI';
+    if (t(0, 3) === 'ID3' || (h[0] === 0xff && (h[1] & 0xe0) === 0xe0)) return 'MP3';
+    if (t(0, 4) === 'fLaC') return 'FLAC';
+    const ext = /\.([a-z0-9]{2,4})$/i.exec(file.name || '');
+    return ext ? ext[1].toUpperCase() : 'video';
   }
 
   // 16-bit WAV of buf from second s to second e.
@@ -101,7 +124,7 @@
     if (!f) return note('tr-msg', 'Choose an audio file to start.');
     if (f.size > MAX_FILE) return note('tr-msg', 'This file is ' + mb(f.size) + '. The limit is 100 MB.', true);
     note('tr-msg', 'Reading the sound...');
-    try { tb = await decode(f); } catch (err) { return note('tr-msg', 'This browser could not read the sound in this file. Try an MP3, WAV, M4A or OGG file.', true); }
+    try { tb = await decode(f); } catch (err) { return note('tr-msg', err.slow ? SLOW_MSG : 'This browser could not read the sound in this file. Try an MP3, WAV, M4A or OGG file.', true); }
     tbName = stem(f); selA = 0; selB = tb.duration;
     note('tr-msg', 'Opened: ' + tb.duration.toFixed(2) + ' seconds, ' + (tb.numberOfChannels === 1 ? 'mono' : tb.numberOfChannels + ' channels') + '. The browser changes the sound to ' + tb.sampleRate + ' Hz when it opens a file, so the WAV you save is ' + tb.sampleRate + ' Hz, whatever the original was.');
     $('tr-stage').hidden = false; sync();
@@ -157,7 +180,11 @@
     if (!f) return note('ex-msg', 'Choose a video to start.');
     if (f.size > MAX_FILE) return note('ex-msg', 'This file is ' + mb(f.size) + '. The limit is 100 MB.', true);
     note('ex-msg', 'Reading the sound...');
-    try { eb = await decode(f); } catch (err) { return note('ex-msg', 'This browser could not read the sound in this file. The format may not be supported here, or the video may have no sound. Try an MP4 or WebM file, or another browser.', true); }
+    try { eb = await decode(f); } catch (err) {
+      if (err.slow) return note('ex-msg', SLOW_MSG, true);
+      const kind = await containerName(f);
+      return note('ex-msg', 'This browser could not read this ' + kind + ' file. Try a ' + (kind === 'WebM' ? 'MP4' : 'WebM') + ' file, or open this page in Chrome or Edge. A video with no sound cannot be used.', true);
+    }
     ebName = stem(f);
     note('ex-msg', 'Sound found.');
     $('ex-info').hidden = false;
@@ -167,7 +194,7 @@
   $('ex-dl').addEventListener('click', () => { if (eb) download(toWav(eb, 0, eb.duration), ebName + '-audio.wav'); });
 
   // ---------- C. Recorder ----------
-  let rec = null, stream = null, chunks = [], t0 = 0, tick = 0, recBlob = null, recUrl = '';
+  let rec = null, stream = null, chunks = [], t0 = 0, tick = 0, recBlob = null, recUrl = '', recWav = null;
   const MAX_REC = 30 * 60; // seconds
   const extOf = (m) => (/mp4/.test(m) ? 'm4a' : /ogg/.test(m) ? 'ogg' : 'webm');
   function release() { clearInterval(tick); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; }
@@ -194,6 +221,10 @@
       if (recUrl) URL.revokeObjectURL(recUrl);
       recUrl = URL.createObjectURL(recBlob);
       $('rc-audio').src = recUrl; $('rc-out').hidden = false;
+      // A WAV made from the recording has its length in the header; the browser's own WebM or MP4 may not. shortcut: skipped above 100 MB, the WebM/MP4 download stays.
+      recWav = null; $('rc-wav').hidden = true;
+      const mine = recBlob;
+      if (mine.size <= MAX_FILE) decode(mine).then((b) => { if (recBlob === mine) { recWav = toWav(b, 0, b.duration); $('rc-wav').hidden = false; } }).catch(() => {});
       $('rc-start').disabled = false; $('rc-stop').disabled = true;
       note('rc-msg', 'Saved in memory: ' + clock((Date.now() - t0) / 1000) + ', ' + mb(recBlob.size) + ', ' + mime.split(';')[0] + ' (not MP3). Press Download recording to keep it.');
     };
@@ -204,5 +235,6 @@
   });
   $('rc-stop').addEventListener('click', () => { if (rec && rec.state === 'recording') rec.stop(); });
   $('rc-dl').addEventListener('click', () => { if (recBlob) download(recBlob, 'recording.' + extOf(recBlob.type)); });
+  $('rc-wav').addEventListener('click', () => { if (recWav) download(recWav, 'recording.wav'); });
   window.addEventListener('pagehide', release);
 })();

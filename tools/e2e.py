@@ -7,7 +7,7 @@ Checks, at 390x844 (phone) and 1280x800 (desktop):
   - the pages still work with the network turned off after a first visit
 Saves a screenshot per page and tab in <out-dir>/shots and a results.json.
 """
-import json, os, re, sys, base64, subprocess
+import json, os, re, sys, base64, subprocess, wave
 from urllib.parse import urlparse
 sys.path.insert(0, os.environ.get('PYLIB') or os.environ.get('KIROCREW_SCRATCH', '') + '/pylib')
 if os.environ.get('PWLIB'): sys.path.insert(0, os.environ['PWLIB'])  # a newer Playwright python package, when the installed one cannot drive the browsers
@@ -943,7 +943,7 @@ def run_vp(p, vp_name, vp):
                 f = download_to(pg, '#ex-dl', f'{vp_name}-extract-{fname}.wav'); w = _wave.open(f); dur = w.getnframes() / w.getframerate(); fr = w.readframes(w.getnframes()); w.close()
                 check(f'{vp_name} audio: audio track of {fname} extracted as a WAV of {dur:.2f} s (video is 4 s)', abs(dur - 4) < 0.15 and any(b != 0 for b in fr[:20000]), dur)
             else:
-                check(f'{vp_name} audio: {fname} could not be decoded by this browser and the page said so plainly', 'could not read the sound' in pg.inner_text('#ex-msg') and fname.endswith('.mp4'), pg.inner_text('#ex-msg'))
+                check(f'{vp_name} audio: {fname} could not be decoded by this browser and the page said so plainly', 'could not read this MP4 file' in pg.inner_text('#ex-msg') and fname.endswith('.mp4'), pg.inner_text('#ex-msg'))
         pg.set_input_files('#ex-file', FX + '/notpdf.pdf'); pg.wait_for_function("document.getElementById('ex-msg').textContent.includes('could not read')", timeout=10000)
         check(f'{vp_name} audio: a file with no sound gets a plain message and no download', pg.is_disabled('#ex-dl'), pg.inner_text('#ex-msg'))
         shot(pg, 'audio', 'extract')
@@ -1468,8 +1468,12 @@ def run_vp(p, vp_name, vp):
         import time
         errs5 = []
 
-        def fresh3(path, tab=None):
-            g = ctx.new_page(); g.set_default_timeout(8000); g.on('pageerror', lambda e: errs5.append(path + ': ' + str(e)))
+        FX3F = os.environ.get('FIXTURES_FIX3') or ROOT + '/../evidence/fix3/fx'
+        IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+
+        def fresh3(path, tab=None, init=None, context=None):
+            g = (context or ctx).new_page(); g.set_default_timeout(8000); g.on('pageerror', lambda e: errs5.append(path + ': ' + str(e)))
+            if init: g.add_init_script(init)
             g.goto(BASE + path); g.wait_for_selector('#site-header a')
             if tab: g.click(tab)
             return g
@@ -1524,6 +1528,175 @@ def run_vp(p, vp_name, vp):
                 g.close()
             return (not bad, bad[:4])
         T3('2 every page: printing hides the header, footer, shared buttons and tab lists', all_pages_print)
+
+
+        # 3. PDF shrink on iPhone and Safari: smaller pictures, 15 pages at most, one page at a time with progress
+        def pdf_iphone():
+            c2 = ctx.browser.new_context(viewport=vp, user_agent=IPHONE, has_touch=True, accept_downloads=True)
+            g = fresh3('tools/photo-size-fixer/index.html', '#t-pdf', context=c2)
+            flag = g.evaluate('PS.lowMemory'); g.set_input_files('#pdf-file', FX3F + '/pages20.pdf')
+            g.wait_for_function("/limit|opened|could not/.test(document.getElementById('pdf-msg').textContent)")
+            m = g.inner_text('#pdf-msg'); lab = g.inner_text('label[for=pdf-file]'); g.close(); c2.close()
+            return (flag is True and 'limit is 15 pages' in m and '15 pages' in lab, (flag, m, lab))
+        T3('3 PDF shrink: an iPhone or Safari browser stops at 15 pages (20 pages are refused)', pdf_iphone)
+
+        def pdf_desktop():
+            g = fresh3('tools/photo-size-fixer/index.html', '#t-pdf'); flag = g.evaluate('PS.lowMemory')
+            g.set_input_files('#pdf-file', FX3F + '/pages20.pdf'); g.wait_for_function("/limit|opened|could not/.test(document.getElementById('pdf-msg').textContent)")
+            m = g.inner_text('#pdf-msg'); g.close()
+            want = flag is (BROWSER == 'webkit')   # Chromium and Firefox keep the 30-page limit; the WebKit build is treated as Safari
+            return (want and (('PDF opened: 20 pages' in m) == (not flag)), (flag, m))
+        T3('3 PDF shrink: Chrome and Firefox keep the 30-page limit (20 pages open); the 15-page limit is only for iPhone and Safari', pdf_desktop)
+
+        def pdf_progress():
+            c2 = ctx.browser.new_context(viewport=vp, user_agent=IPHONE, has_touch=True, accept_downloads=True)
+            g = fresh3('tools/photo-size-fixer/index.html', '#t-pdf', context=c2, init="window.__area = 0; const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { window.__area = Math.max(window.__area, this.width * this.height); return gc.apply(this, a); };")
+            g.set_input_files('#pdf-file', FX + '/test.pdf'); g.wait_for_function("!document.getElementById('pdf-go').disabled", timeout=30000)
+            g.fill('#pdf-kb', '800'); seen = set()
+            g.click('#pdf-go')
+            for _ in range(600):
+                m = g.inner_text('#pdf-msg'); mm = re.search(r'Page (\d+) of 6', m)
+                if mm: seen.add(int(mm.group(1)))
+                if g.is_enabled('#pdf-dl') or m.startswith(('Something', 'This PDF cannot')): break
+                g.wait_for_timeout(100)
+            area = g.evaluate('window.__area'); ok = g.is_enabled('#pdf-dl'); g.close(); c2.close()
+            return (ok and len(seen) >= 3 and area <= 1.1e6, (ok, sorted(seen), area))
+        if BROWSER == 'chromium': T3('3 PDF shrink with an iPhone browser: finishes, shows Page n of 6 as it goes, pictures stay under 1.1 million pixels', pdf_progress)
+
+        # 4. Audio decode that never answers: a plain message after 20 seconds, the page stays usable
+        def audio_timeout():
+            stall = "for (const k of ['AudioContext', 'webkitAudioContext']) if (window[k]) window[k].prototype.decodeAudioData = () => new Promise(() => {});"
+            g = fresh3('tools/audio-tools/index.html', init=stall); g.set_default_timeout(30000)
+            g.set_input_files('#tr-file', FX3 + '/tone-6s.wav'); g.click('#t-extract'); g.set_input_files('#ex-file', FX3 + '/tone-6s.wav'); t0 = time.time()
+            g.wait_for_timeout(8000); early = (g.inner_text('#ex-msg'), g.inner_text('#tr-msg'))
+            g.wait_for_function("document.getElementById('ex-msg').textContent.includes('in time')", timeout=25000); dt = time.time() - t0
+            WANT = 'This browser could not read this file in time. Try a smaller WAV or MP3 file, or use Chrome or Edge.'
+            ex = g.inner_text('#ex-msg'); g.click('#t-trim'); tr = g.inner_text('#tr-msg')
+            g.click('#t-record'); usable = g.is_enabled('#rc-start') and g.is_enabled('#t-trim')
+            g.close()
+            return (early[0] == 'Reading the sound...' and ex == WANT and tr == WANT and 19 < dt + 8 < 30 and usable, (early, ex, tr, round(dt, 1), usable))
+        T3('4 audio decode that never answers: after 20 seconds trim and audio-from-video both say "could not read this file in time", the page stays usable', audio_timeout)
+
+        # 5. Voice recorder: also a WAV with its length, plus the plain sentence
+        def rec_wav():
+            g = fresh3('tools/audio-tools/index.html', '#t-record')
+            g.click('#rc-start'); g.wait_for_function("!document.getElementById('rc-stop').disabled"); g.wait_for_timeout(2500); g.click('#rc-stop')
+            g.wait_for_selector('#rc-wav:not([hidden])', timeout=10000)
+            label = g.inner_text('#rc-wav'); sentence = 'may show no length' in g.inner_text('#rc-out')
+            f = download_to(g, '#rc-wav', f'{vp_name}-recording-with-length.wav'); import wave as _w3; w = _w3.open(f); dur = w.getnframes() / w.getframerate(); w.close()
+            f2 = download_to(g, '#rc-dl', f'{vp_name}-recording-original'); orig = os.path.getsize(f2) > 1000
+            g.close()
+            return (label == 'Download WAV (shows the length)' and sentence and 1.5 < dur < 4.5 and orig, (label, sentence, dur, orig))
+        if BROWSER == 'chromium': T3('5 voice recorder: Download WAV (shows the length) gives a WAV of the real length, the original download stays, the sentence is on the page', rec_wav)
+
+        # 6. Changing notes are live regions (armed after the page has loaded, so nothing is read out on first load)
+        LIVE = {'tools/photo-size-fixer/index.html': ['crop-warn', 'crop-dl-info', 'img-alpha-note'], 'tools/privacy-checker/index.html': ['ph-warn', 'pw-warn', 'pw-time', 'ph-map-note'],
+                'tools/date-calculators/index.html': ['c-status', 'h-note'], 'tools/study-kit/index.html': ['pm-phase'], 'tools/qr-code-maker/index.html': ['info'],
+                'tools/text-to-diagram/index.html': ['png-note', 'count'], 'tools/audio-tools/index.html': ['ex-info'], 'tools/printables/index.html': ['count'],
+                'tools/cooking-converter/index.html': ['density-note'], 'tools/screenshot-beautifier/index.html': ['size']}
+        def live_regions():
+            bad = []
+            for path, ids in LIVE.items():
+                g = ctx.new_page(); g.set_default_timeout(8000)
+                g.add_init_script("window.addEventListener('load', () => setTimeout(() => { window.__early = [...document.querySelectorAll('[data-live]')].filter((e) => e.getAttribute('role')).length; }, 50));")
+                g.goto(BASE + path); g.wait_for_selector('#site-header a'); g.wait_for_timeout(1300)
+                early = g.evaluate('window.__early'); got = g.evaluate("ids => ids.map((i) => { const e = document.getElementById(i); return e ? (e.closest('[role=status],[role=alert],[aria-live]') || {getAttribute: () => null}).getAttribute('role') : 'missing'; })", ids)
+                if early != 0 or any(r not in ('status', 'alert') for r in got): bad.append((path, early, got))
+                g.close()
+            return (not bad, bad[:3])
+        T3('6 live regions: all the listed changing notes are role=status, none is live while the page loads', live_regions)
+
+        def live_tree():
+            g = fresh3('tools/study-kit/index.html', '#t-timer'); g.wait_for_timeout(1000)
+            t = g.locator('#pm-phase').aria_snapshot(); g.close()
+            return ('status' in t and 'Focus' in t, t)
+        T3('6 live regions: the accessibility tree shows the Pomodoro phase as a status', live_tree)
+
+        # 7. One HEIC message in all five photo tools, found by the first bytes; the browser tries first
+        HEIC = 'This is a HEIC photo, and this browser cannot open it here. On iPhone, set Camera to Most Compatible, or share the photo as JPEG, then try again.'
+        HTOOLS = [('photo', 'tools/photo-size-fixer/index.html', None, '#img-file', '#img-msg'), ('ID photo', 'tools/photo-size-fixer/index.html', '#t-crop', '#crop-file', '#crop-info'),
+                  ('photo to text', 'tools/photo-to-text/index.html', None, '#file', '#msg'), ('beautifier', 'tools/screenshot-beautifier/index.html', None, '#file', '#msg'),
+                  ('privacy', 'tools/privacy-checker/index.html', None, '#ph-file', '#ph-msg')]
+        def heic_all():
+            bad = []
+            for name, path, tab, inp, out in HTOOLS:
+                for fn in ['real.heic', 'heic-named-as.jpg']:
+                    g = fresh3(path, tab); g.set_input_files(inp, FX3F + '/' + fn); g.wait_for_function("([s, w]) => document.querySelector(s).textContent.trim() !== '' && document.querySelector(s).textContent !== w", arg=[out, 'Choose a photo to start.'], timeout=8000)
+                    m = g.inner_text(out); g.close()
+                    if m != HEIC: bad.append((name, fn, m[:90]))
+            return (not bad, bad[:3])
+        T3('7 HEIC: the five photo tools give the same one message for a real HEIC and for a HEIC saved with a .jpg name', heic_all)
+
+        def heic_not_by_name():
+            g = fresh3('tools/photo-to-text/index.html'); g.set_input_files('#file', {'name': 'photo.heic', 'mimeType': 'image/jpeg', 'buffer': open(FX + '/portrait.jpg', 'rb').read()})
+            g.wait_for_selector('#go:not([disabled])'); m = g.inner_text('#msg'); g.close()
+            return ('Picture ready' in m, m)
+        T3('7 HEIC: a normal JPEG that only has a .heic name is not called HEIC', heic_not_by_name)
+
+        def heic_browser_can():
+            g = fresh3('tools/photo-size-fixer/index.html', init="window.createImageBitmap = async () => ({ close() {} });")   # a browser that can open HEIC, such as Safari
+            g.set_input_files('#img-file', FX3F + '/real.heic'); g.wait_for_timeout(1500); m = g.inner_text('#img-msg')
+            r = g.evaluate("async () => window.ET.heicMessage(new File([new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0])], 'a.heic'))"); g.close()
+            return (r == '' and m != HEIC, (r, m))
+        T3('7 HEIC: when the browser can open the file (Safari), the tool goes on and shows no HEIC refusal', heic_browser_can)
+
+        # 8. Video that this browser cannot read: the message names the real container
+        def video_names():
+            g = fresh3('tools/audio-tools/index.html', '#t-extract'); out = {}
+            mp4 = bytes([0, 0, 0, 24]) + b'ftypisom' + bytes(40); mkv = bytes([0x1a, 0x45, 0xdf, 0xa3]) + bytes(8) + b'matroska' + bytes(40); mov = bytes([0, 0, 0, 20]) + b'ftypqt  ' + bytes(40)
+            for key, name, data in [('mp4', 'holiday.mov', mp4), ('mkv', 'clip.webm', mkv), ('mov', 'a.mp4', mov)]:
+                g.set_input_files('#ex-file', {'name': name, 'mimeType': 'video/mp4', 'buffer': data}); g.wait_for_function("document.getElementById('ex-msg').textContent.includes('could not read')", timeout=15000); out[key] = g.inner_text('#ex-msg')
+            g.close()
+            ok = out['mp4'].startswith('This browser could not read this MP4 file. Try a WebM file, or open this page in Chrome or Edge.') and out['mkv'].startswith('This browser could not read this MKV file.') and out['mov'].startswith('This browser could not read this MOV file.')
+            return (ok, out)
+        T3('8 video: the message names the real container of the file (MP4, MKV, MOV), not the file name', video_names)
+
+        # 9. Text to diagram: a loading note and a usable page while Mermaid loads; Mermaid is not in the page HTML
+        def diagram_loading():
+            c2 = ctx.browser.new_context(viewport=vp, service_workers='block'); g = c2.new_page(); g.set_default_timeout(8000); held = []   # no offline worker, so the held file really is waited for
+            g.route('**/vendor/mermaid/mermaid.min.js', lambda r: held.append(r))
+            g.goto(BASE + 'tools/text-to-diagram/index.html'); g.wait_for_selector('#site-header a'); g.wait_for_timeout(1200)
+            note = g.inner_text('#msg'); start = g.input_value('#src')
+            g.select_option('#starter', 'seq'); changed = g.input_value('#src').startswith('sequenceDiagram')
+            g.fill('#src', 'flowchart TD\n  X --> Y'); typed = g.input_value('#src').startswith('flowchart TD\n  X')
+            still = g.inner_text('#msg'); waiting = len(held)
+            for r in held: r.continue_()
+            g.wait_for_selector('#stage svg', timeout=15000); drawn = 'X' in g.inner_text('#stage')
+            html = ctx.request.get(BASE + 'tools/text-to-diagram/index.html').text(); g.close(); c2.close()
+            return (note == 'Loading the diagram tool...' and start.startswith('flowchart') and changed and typed and still == 'Loading the diagram tool...' and waiting >= 1 and drawn and 'mermaid.min.js' not in html, (note, changed, typed, still, waiting, drawn))
+        T3('9 text to diagram: shows "Loading the diagram tool..." and the text box and examples work while Mermaid loads; the page HTML does not hold the Mermaid script', diagram_loading)
+
+        # 10. Pomodoro beep with no audio device: no script error, a quiet note
+        def pomodoro_nosound():
+            before = len(errs5)
+            g = fresh3('tools/study-kit/index.html', '#t-timer', init="""window.AudioContext = class { constructor() { this.currentTime = 0; } resume() { return Promise.reject(new DOMException('Failed to start the audio device', 'InvalidStateError')); } createOscillator() { throw new DOMException('Failed to start the audio device', 'InvalidStateError'); } };""")
+            g.click('#pm-start'); g.wait_for_timeout(1600); note = g.is_visible('#pm-sound-note'); running = g.inner_text('#pm-time') != '25:00'
+            g.close()
+            return (note and running and len(errs5) == before, (note, running, errs5[before:]))
+        T3('10 Pomodoro: with no audio device the timer runs, a quiet note shows and there is no script error', pomodoro_nosound)
+
+        def pomodoro_beep_throws():
+            before = len(errs5)
+            g = ctx.new_page(); g.set_default_timeout(8000); g.on('pageerror', lambda e: errs5.append(str(e)))
+            g.add_init_script("""window.AudioContext = class { constructor() { this.currentTime = 0; this.destination = {}; } resume() { return Promise.resolve(); } createOscillator() { throw new DOMException('Failed to start the audio device', 'InvalidStateError'); } };""")
+            g.clock.install(); g.goto(BASE + 'tools/study-kit/index.html#timer'); g.wait_for_selector('#site-header a'); g.click('#t-timer'); g.fill('#pm-work', '1'); g.fill('#pm-break', '1')
+            g.click('#pm-start'); g.clock.run_for(61000)
+            r = (g.inner_text('#pm-phase'), g.is_visible('#pm-sound-note')); g.close()
+            return (r == ('Break', True) and len(errs5) == before, (r, errs5[before:]))
+        T3('10 Pomodoro: when the beep itself fails at the end of a phase, the timer goes on and there is no script error', pomodoro_beep_throws)
+
+        # 11. Date and time boxes show a focus ring (Safari needed a rule of its own)
+        def date_focus():
+            bad = []
+            for path, tab in [('tools/date-calculators/index.html', None), ('tools/freelancer-kit/index.html', None), ('tools/study-kit/index.html', '#t-plan')]:
+                g = fresh3(path, tab)
+                for i in g.eval_on_selector_all('input[type=date], input[type=time]', 'e => e.filter((x) => x.offsetParent).map((x) => x.id)'):
+                    g.focus('#' + i); g.keyboard.press('Shift+Tab'); g.keyboard.press('Tab')
+                    r = g.evaluate("i => { const c = getComputedStyle(document.getElementById(i)); return [document.activeElement.id === i, c.outlineStyle, parseFloat(c.outlineWidth)]; }", i)
+                    if not (r[0] and r[1] == 'solid' and r[2] >= 3): bad.append((path, i, r))
+                g.close()
+            return (not bad, bad[:3])
+        T3('11 every date box has a solid 3 px focus outline when it has focus', date_focus)
 
         # (more fix3 tests are added above this line)
         check(f'{vp_name} fix3 no script errors on the fix pages', not errs5, errs5[:4])

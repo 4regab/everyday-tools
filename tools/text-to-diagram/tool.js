@@ -27,16 +27,26 @@
     $('dl-svg').disabled = true; $('dl-png').disabled = true;
   }
 
-  if (!window.mermaid) {
-    say('The drawing library did not load. Reload the page and try again.', true);
-    return;
+  // Mermaid is about 1 MB, so it is loaded when the first drawing is needed, not with the page. The text box and the examples work before it arrives.
+  // The file comes from vendor/ and is saved by the offline copy the first time it is loaded.
+  let mermaidLoad = null;
+  function loadMermaid() {
+    if (!mermaidLoad) mermaidLoad = new Promise((ok, no) => {
+      const s = window.ET.el('script', { src: window.ET.root + 'vendor/mermaid/mermaid.min.js' });
+      s.onload = () => {
+        // securityLevel strict and htmlLabels false: no scripts or HTML can come out of the text.
+        window.mermaid.initialize({
+          startOnLoad: false, securityLevel: 'strict', htmlLabels: false, theme: 'default', maxTextSize: MAX,
+          suppressErrorRendering: true, fontFamily: 'Arial, Helvetica, sans-serif',
+          flowchart: { htmlLabels: false }, class: { htmlLabels: false }, state: { htmlLabels: false },
+        });
+        ok();
+      };
+      s.onerror = () => { mermaidLoad = null; no(new Error('The drawing library did not load. Reload the page and try again.')); };
+      document.head.append(s);
+    });
+    return mermaidLoad;
   }
-  // securityLevel strict and htmlLabels false: no scripts or HTML can come out of the text.
-  window.mermaid.initialize({
-    startOnLoad: false, securityLevel: 'strict', htmlLabels: false, theme: 'default', maxTextSize: MAX,
-    suppressErrorRendering: true, fontFamily: 'Arial, Helvetica, sans-serif',
-    flowchart: { htmlLabels: false }, class: { htmlLabels: false }, state: { htmlLabels: false },
-  });
 
   // Give the SVG a fixed width and height (from its viewBox) so it opens at the right size elsewhere.
   function finish(raw) {
@@ -60,6 +70,9 @@
     if (!text.trim()) { clearOut(); return say('Type some text or pick an example.'); }
     if (text.length > MAX) { clearOut(); return say('The text is too long (' + text.length + ' characters). The limit is ' + MAX + '.', true); }
     try {
+      if (!window.mermaid) { clearOut(); say('Loading the diagram tool...'); }
+      await loadMermaid();
+      if (mine !== ticket) return;
       await window.mermaid.parse(text);
       const id = 'dg' + (++n);
       const { svg: raw } = await window.mermaid.render(id, text);
@@ -74,7 +87,7 @@
       if (mine !== ticket) return;
       clearOut();
       const d = document.getElementById('d' + 'dg' + n); if (d) d.remove(); // leftover from a failed drawing
-      say('Mermaid could not read this text.\n' + String((err && (err.message || err.str)) || err).slice(0, 600), true);
+      say(window.mermaid ? 'Mermaid could not read this text.\n' + String((err && (err.message || err.str)) || err).slice(0, 600) : String(err.message || err), true);
     }
   }
 
@@ -119,5 +132,6 @@
   );
 
   src.value = STARTERS.flow;
-  draw();
+  // The first drawing starts after the page has loaded, so loading Mermaid never holds up the page itself.
+  if (document.readyState === 'complete') draw(); else window.addEventListener('load', draw);
 })();

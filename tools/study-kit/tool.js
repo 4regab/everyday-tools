@@ -195,14 +195,15 @@
         g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.25, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
         o.start(at); o.stop(at + 0.25);
       }
-    } catch (e) { /* no sound available */ }
+    } catch (e) { noSound(); }
   }
+  // A device with no audio output (some browsers and test machines) gets a quiet note. The timer keeps working.
+  function noSound() { ac = null; $('pm-sound-note').hidden = false; }
   function next(auto) {
     if (auto) beep();
     if (phase === 'work') phase = 'break'; else { phase = 'work'; round++; }
     leftMs = full();
     if (running) endAt = Date.now() + leftMs;
-    window.ET.say(phase === 'work' ? 'Focus time' : 'Break time');
     paint();
   }
   function tick() {
@@ -212,7 +213,11 @@
   $('pm-start').addEventListener('click', () => {
     if (running) { leftMs = Math.max(0, endAt - Date.now()); running = false; clearInterval(timerId); paint(); return; }
     if (!minutes()) return;
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.resume) ac.resume(); } catch (e) { ac = null; }
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const r = ac.resume && ac.resume();
+      if (r && r.catch) r.catch(noSound);
+    } catch (e) { noSound(); }
     if (!leftMs) leftMs = full();
     running = true; endAt = Date.now() + leftMs;
     clearInterval(timerId); timerId = setInterval(tick, 250);

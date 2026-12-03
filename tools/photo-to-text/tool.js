@@ -15,8 +15,9 @@
     $('go').disabled = true; canvas = null; $('preview').hidden = true;
     $('out').value = ''; $('copy').disabled = $('dl').disabled = true; // the old text belongs to the old picture
     if (!file) return msg('Choose a picture to start.');
-    if (/heic|heif/i.test(file.type + file.name)) return msg('HEIC photos cannot be opened by browsers. Export or share the photo as JPEG first.', true);
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) return msg('This file type is not supported. Use a JPEG, PNG or WebP picture.', true);
+    const heic = await window.ET.heicMessage(file);
+    if (heic) return msg(heic, true);
+    if (heic === null && !/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) return msg('This file type is not supported. Use a JPEG, PNG or WebP picture.', true);
     if (file.size > MAX_FILE) return msg('This file is too big (limit 30 MB).', true);
     const url = URL.createObjectURL(file);
     const img = new Image();

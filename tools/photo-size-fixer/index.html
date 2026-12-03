@@ -35,13 +35,13 @@
             <option value="image/webp">WebP</option>
             <option value="image/png">PNG (only the picture size can change)</option>
           </select>
-          <p class="hint mt-1" id="img-alpha-note">JPEG and WebP files here have no see-through parts, so a see-through PNG gets a white background. Choose PNG to keep the see-through parts.</p></div>
+          <p class="hint mt-1" id="img-alpha-note" data-live="status">JPEG and WebP files here have no see-through parts, so a see-through PNG gets a white background. Choose PNG to keep the see-through parts.</p></div>
       </div>
       <div class="mt-4 flex flex-wrap gap-2">
         <button type="button" class="btn" id="img-go" disabled>Shrink photo</button>
         <button type="button" class="btn-2" id="img-dl" disabled>Download</button>
       </div>
-      <p class="hint mt-3">HEIC and HEIF photos (from some iPhones) cannot be opened by browsers. On the phone, export or share the photo as JPEG first.</p>
+      <p class="hint mt-3">HEIC photos (from some iPhones) only work in a browser that can open them, such as Safari. On iPhone, set Camera to Most Compatible, or share the photo as JPEG.</p>
       <p class="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" id="img-msg" role="status">Choose a photo to start.</p>
       <div id="img-out" hidden>
         <table class="mt-4 w-full text-left text-base">
@@ -85,11 +85,11 @@
             <button type="button" class="btn-2 w-11 shrink-0 px-0" id="crop-in" aria-label="Zoom in">+</button>
           </div></div>
         <label class="mt-3 flex min-h-11 items-center gap-2"><input id="crop-guide" type="checkbox" class="h-6 w-6 shrink-0" checked>Show a head size guide (not saved in the photo)</label>
-        <p class="mt-2 text-sm text-amber-900" id="crop-warn" hidden></p>
+        <p class="mt-2 text-sm text-amber-900" id="crop-warn" data-live="status" hidden></p>
         <div class="mt-4 flex flex-wrap gap-2">
           <button type="button" class="btn" id="crop-dl">Download photo (JPEG)</button>
         </div>
-        <p class="hint mt-2" id="crop-dl-info"></p>
+        <p class="hint mt-2" id="crop-dl-info" data-live="status"></p>
 
         <h2 class="mt-6 text-lg font-bold">Print sheet</h2>
         <p class="hint mt-1">Put copies of the photo on one sheet, to print at 300 dpi. When you print, choose "actual size" or 100%, not "fit to page".</p>
@@ -131,7 +131,7 @@
 
     <section class="mt-8" aria-labelledby="how">
       <h2 id="how" class="text-xl font-bold">How it works</h2>
-      <p class="mt-2 text-stone-700">Your file is opened by your browser and never uploaded. To reach a target size, the page saves the picture again and again at lower quality (and a smaller picture size if it has to) until it fits. The ID photo tab crops to the exact pixel size for the document at 300 dpi, using millimetres and inches converted to pixels. The PDF tab draws each page as a picture, saves each picture as a JPEG and puts them in a new PDF, trying lower quality until the file is under your target. Large PDFs need a lot of memory, so the page stops at 25 MB or 30 pages.</p>
+      <p class="mt-2 text-stone-700">Your file is opened by your browser and never uploaded. To reach a target size, the page saves the picture again and again at lower quality (and a smaller picture size if it has to) until it fits. The ID photo tab crops to the exact pixel size for the document at 300 dpi, using millimetres and inches converted to pixels. The PDF tab draws each page as a picture, saves each picture as a JPEG and puts them in a new PDF, trying lower quality until the file is under your target. Large PDFs need a lot of memory, so the page stops at 25 MB or 30 pages (15 pages on an iPhone, iPad or Safari).</p>
       <h3 class="mt-4 text-base font-bold">Sizes and sources</h3>
       <p class="mt-1 text-stone-700">Document sizes come from the sources shown under each choice. Rules change, so confirm on the official site before you apply.</p>
     </section>

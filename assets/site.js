@@ -77,6 +77,21 @@
     });
   };
 
+  // HEIC and HEIF photos: found by the first bytes of the file (an 'ftyp' box with a HEIC brand), never by the file name or type.
+  // The browser gets to try the file first (Safari can open HEIC). Resolves to null when the file is not HEIC,
+  // '' when it is HEIC and this browser can open it, or the one message below when it cannot. All five photo tools use this.
+  ET.HEIC_MESSAGE = 'This is a HEIC photo, and this browser cannot open it here. On iPhone, set Camera to Most Compatible, or share the photo as JPEG, then try again.';
+  ET.heicMessage = async function (file) {
+    let head;
+    try { head = new Uint8Array(await file.slice(0, 12).arrayBuffer()); } catch (e) { return null; }
+    const at = (a) => String.fromCharCode(...head.slice(a, a + 4));
+    if (head.length < 12 || at(4) !== 'ftyp' || !['heic', 'heix', 'hevc', 'mif1', 'msf1'].includes(at(8))) return null;
+    try { if (window.createImageBitmap) { (await createImageBitmap(file)).close(); return ''; } } catch (e) { /* try an image next */ }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.src = url;
+    try { await img.decode(); return ''; } catch (e) { return ET.HEIC_MESSAGE; } finally { URL.revokeObjectURL(url); }
+  };
+
   // Tabs. listEl holds buttons with role=tab and aria-controls=<panel id>. Left/Right/Home/End keys move.
   // opts.onChange(id) runs after a tab is shown.
   ET.tabs = function (listEl, opts) {
@@ -139,6 +154,11 @@
       const m = document.getElementById('main');
       if (m) m.prepend(ET.el('p', { class: 'card text-red-800', role: 'alert', text: 'Could not load tools.json. Open this site from a web address, not from a file.' }));
     });
+
+  // Changing notes carry data-live="status" (or "alert"). They become live regions a moment after the page has loaded,
+  // so text the page writes while it is loading is not read out; later changes are.
+  Promise.all([ET.ready, new Promise((r) => (document.readyState === 'complete' ? r() : window.addEventListener('load', r)))]).then(() =>
+    setTimeout(() => { for (const e of document.querySelectorAll('[data-live]')) e.setAttribute('role', e.dataset.live); }, 500));
 
   // Offline copy: a tiny service worker keeps pages you have opened.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register(root + 'sw.js').catch(() => {});

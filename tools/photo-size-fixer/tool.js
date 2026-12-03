@@ -7,14 +7,21 @@
 
   PS.fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
   PS.stem = (name) => (name || 'photo').replace(/\.[^.]*$/, '').replace(/[^\w.-]+/g, '-').slice(0, 60) || 'photo';
-  PS.isHeic = (f) => /\.(heic|heif)$/i.test(f.name) || /heic|heif/i.test(f.type);
+  // iPhone, iPad and other WebKit browsers run out of canvas memory sooner than Chrome. Checked by user agent and by a Chromium-only feature that WebKit lacks.
+  PS.lowMemory = (() => {
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const webkit = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|OPR|Android|Firefox/.test(ua) && !('userAgentData' in navigator);
+    return ios || webkit;
+  })();
   PS.MAX_FILE = 50 * 1024 * 1024;
   PS.MAX_PIXELS = 40e6; // bigger pictures are scaled down first so phones do not run out of memory
 
   // Open an image file. Returns { img, w, h, url }. The browser applies the photo's rotation.
   PS.openImage = async function (file) {
-    if (PS.isHeic(file)) throw new Error('HEIC and HEIF photos cannot be opened by browsers. Export or share the photo as JPEG first, then try again.');
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) throw new Error('This file type is not supported. Use a JPEG, PNG or WebP photo.');
+    const heic = await window.ET.heicMessage(file);
+    if (heic) throw new Error(heic);
+    if (heic === null && !/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) throw new Error('This file type is not supported. Use a JPEG, PNG or WebP photo.');
     if (file.size > PS.MAX_FILE) throw new Error('This file is ' + PS.fmt(file.size) + '. The limit is 50 MB, so a phone does not run out of memory.');
     const url = URL.createObjectURL(file);
     const img = new Image();

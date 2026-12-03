@@ -129,5 +129,20 @@ ok(/const CACHE = 'everyday-tools-v(?:[6-9]|\d{2,})'/.test(read('sw.js')), 'serv
 ok(/@media print\{[^}]*#site-header/.test(read('assets/styles.css')), 'the shared stylesheet hides the site header, footer, buttons and tabs when printing');
 ok(/#pv-h\s*\{\s*display:\s*none/.test(read('tools/cv-builder/index.html')), 'CV builder hides the Preview heading when printing');
 ok(['study-kit', 'bill-splitter'].every((s) => /@media print/.test(read('tools/' + s + '/index.html'))), 'study kit and bill splitter have their own print rules');
+ok(/MAX_PAGES = PS\.lowMemory \? 15 : 30/.test(read('tools/photo-size-fixer/pdf.js')) && /c\.width = c\.height = 0/.test(read('tools/photo-size-fixer/pdf.js')), 'PDF shrink: 15-page limit on iPhone and Safari, one page at a time, canvas freed after each page');
+ok(/DECODE_MS = 20000/.test(read('tools/audio-tools/tool.js')) && /could not read this file in time/.test(read('tools/audio-tools/tool.js')), 'audio decode stops waiting after 20 seconds with a plain message');
+ok(/id="rc-wav"/.test(read('tools/audio-tools/index.html')) && /Download WAV \(shows the length\)/.test(read('tools/audio-tools/index.html')), 'voice recorder offers Download WAV (shows the length)');
+const liveIds = { 'photo-size-fixer': ['crop-warn', 'crop-dl-info', 'img-alpha-note'], 'privacy-checker': ['ph-warn', 'pw-warn', 'pw-time', 'ph-map-note'], 'date-calculators': ['c-status', 'h-note'], 'study-kit': ['pm-phase'], 'qr-code-maker': ['info'], 'text-to-diagram': ['png-note', 'count'], 'audio-tools': ['ex-info'], 'printables': ['count'], 'cooking-converter': ['density-note'], 'screenshot-beautifier': ['size'] };
+const notLive = [];
+for (const [slug, ids] of Object.entries(liveIds)) { const h = read('tools/' + slug + '/index.html'); for (const i of ids) if (!new RegExp('id="' + i + '"[^>]*data-live="(status|alert)"').test(h)) notLive.push(slug + '#' + i); }
+ok(notLive.length === 0 && /data-live/.test(read('assets/site.js')), 'the changing notes are marked data-live and site.js turns them into live regions after load' + (notLive.length ? ': ' + notLive.join(', ') : ''));
+const heicUsers = ['photo-size-fixer/tool.js', 'photo-to-text/tool.js', 'screenshot-beautifier/tool.js', 'privacy-checker/tool.js'].filter((f) => !/ET\.heicMessage/.test(read('tools/' + f)));
+ok(heicUsers.length === 0 && /ET\.HEIC_MESSAGE = 'This is a HEIC photo, and this browser cannot open it here\./.test(read('assets/site.js')), 'all five photo tools use the one shared HEIC message function (the ID photo tab goes through photo-size-fixer)' + (heicUsers.length ? ': ' + heicUsers.join(', ') : ''));
+const oldHeic = files.filter((p) => /tools\/.*\.js$/.test(p) && /heic\|heif/i.test(readFileSync(p, 'utf8')) && !p.includes('e2e')).map((p) => relative(root, p));
+ok(oldHeic.length === 0, 'no tool finds HEIC by file name or type any more' + (oldHeic.length ? ': ' + oldHeic.join(', ') : ''));
+ok(/could not read this ' \+ kind \+ ' file/.test(read('tools/audio-tools/tool.js')), 'video message names the real container');
+ok(!/mermaid\.min\.js/.test(read('tools/text-to-diagram/index.html')) && /Loading the diagram tool\.\.\./.test(read('tools/text-to-diagram/index.html')) && /vendor\/mermaid\/mermaid\.min\.js/.test(read('tools/text-to-diagram/tool.js')), 'Mermaid is loaded by tool.js on first use, not by the page, and the page says it is loading');
+ok(/pm-sound-note/.test(read('tools/study-kit/index.html')) && /r\.catch\(noSound\)/.test(read('tools/study-kit/tool.js')), 'Pomodoro: no audio device gives a quiet note and no unhandled error');
+ok(/input\[type=date\]:focus/.test(read('assets/input.css')) && /input\[type=date\]:focus/.test(read('assets/styles.css')), 'date and time boxes have a focus outline rule');
 console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nAll checks passed');
 process.exit(fails ? 1 : 0);

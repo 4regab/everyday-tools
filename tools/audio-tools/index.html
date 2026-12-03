@@ -51,7 +51,7 @@
       <input class="field" id="ex-file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv">
       <p class="hint mt-2">Size limit: 100 MB. This only works when your browser can read the sound in the file. Some formats, such as some MOV or MKV files, are not supported.</p>
       <p class="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" id="ex-msg" role="status">Choose a video to start.</p>
-      <p class="result mt-4" id="ex-info" hidden></p>
+      <p class="result mt-4" id="ex-info" data-live="status" hidden></p>
       <div class="mt-4"><button type="button" class="btn" id="ex-dl" disabled>Download WAV</button></div>
     </section>
 
@@ -67,7 +67,9 @@
       <div id="rc-out" class="mt-4" hidden>
         <label class="label" for="rc-audio">Your recording</label>
         <audio id="rc-audio" class="w-full" controls></audio>
-        <div class="mt-3"><button type="button" class="btn" id="rc-dl">Download recording</button></div>
+        <div class="mt-3 flex flex-wrap gap-3"><button type="button" class="btn" id="rc-dl">Download recording</button>
+          <button type="button" class="btn-2" id="rc-wav" hidden>Download WAV (shows the length)</button></div>
+        <p class="hint mt-2">The original recording file may show no length in some players. The WAV file always shows it.</p>
       </div>
     </section>
 

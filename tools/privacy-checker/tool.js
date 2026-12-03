@@ -181,7 +181,8 @@
   async function load(f) {
     $('ph-before').hidden = true; $('ph-after').hidden = true; out = null; file = null;
     if (!f) return msg('Choose a photo to start.');
-    if (/heic|heif/i.test(f.type + f.name)) return msg('HEIC photos are not supported. Export or share the photo as JPEG first.', true);
+    const heic = await window.ET.heicMessage(f);
+    if (heic) return msg(heic, true);
     if (f.size > MAX_FILE) return msg('This file is ' + fmt(f.size) + '. The limit is 50 MB.', true);
     bytes = new Uint8Array(await f.arrayBuffer());
     try { info = readAny(bytes); } catch (e) { return msg(/^This is not/.test(e.message) ? e.message : 'This file could not be read. It may be damaged or not a JPEG, PNG or WebP photo.', true); }

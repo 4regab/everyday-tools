@@ -4,6 +4,8 @@
 
 @layer base {
   :focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
+  /* Safari does not match :focus-visible on date and time boxes, so they get the same ring on :focus */
+  input[type=date]:focus, input[type=time]:focus, input[type=datetime-local]:focus, input[type=month]:focus { outline: 3px solid #0f766e; outline-offset: 2px; }
   [hidden] { display: none !important; }
   input::placeholder, textarea::placeholder { color: #57534e; opacity: 1; }
 }

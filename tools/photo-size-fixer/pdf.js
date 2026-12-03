@@ -7,9 +7,12 @@
   const PS = window.PS;
   const $ = (id) => document.getElementById(id);
   const root = window.ET.root;
-  const MAX_BYTES = 25 * 1024 * 1024, MAX_PAGES = 30;
+  const MAX_BYTES = 25 * 1024 * 1024, MAX_PAGES = PS.lowMemory ? 15 : 30;
+  const MAX_PIXELS = PS.lowMemory ? 2e6 : 6e6, MAX_SCALE = PS.lowMemory ? 1.3 : 2.0; // iPhone and Safari: smaller pictures, fewer pages
   // [pixels per PDF point, JPEG quality]. 1.0 is 72 dpi, 2.0 is 144 dpi. Tried in order until the file fits.
   const LADDER = [[2.0, 0.8], [1.6, 0.7], [1.3, 0.6], [1.1, 0.5], [1.0, 0.4], [0.85, 0.35], [0.7, 0.3], [0.55, 0.25], [0.45, 0.2]];
+
+  if (PS.lowMemory) $('pdf-file').labels[0].textContent = 'PDF file (up to 25 MB and ' + MAX_PAGES + ' pages)';
 
   let pdfjs = null, file = null, bytes = null, pageCount = 0, result = null, cancelled = false;
   const abs = (p) => new URL(root + p, location.href).href;
@@ -72,18 +75,19 @@
       if (cancelled) throw new Error('stopped');
       const page = await doc.getPage(i);
       const base = page.getViewport({ scale: 1 });
-      const s = Math.min(scale, Math.sqrt(6e6 / (base.width * base.height)), 2400 / Math.max(base.width, base.height));
+      const s = Math.min(scale, MAX_SCALE, Math.sqrt(MAX_PIXELS / (base.width * base.height)), 2400 / Math.max(base.width, base.height));
       const vp = page.getViewport({ scale: s });
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
       await page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
       const blob = await PS.toBlob(c, 'image/jpeg', quality);
-      c.width = c.height = 0; page.cleanup();
+      c.width = c.height = 0; page.cleanup(); // free the picture memory before the next page
       if (!blob) throw new Error('This browser could not make a JPEG.');
       const u8 = new Uint8Array(await blob.arrayBuffer());
       out.push({ u8, w: base.width, h: base.height });
       total += u8.length;
       onPage(i);
+      await new Promise((r) => setTimeout(r, 0)); // let the browser free memory between pages
       if (total + 700 * doc.numPages > limit) return { out, total, over: true };
     }
     return { out, total, over: false };

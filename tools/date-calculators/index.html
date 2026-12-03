@@ -50,7 +50,7 @@
       <p class="hint">Business days are Monday to Friday. You can list days off (holidays) to skip as well.</p>
       <div class="mt-3"><label class="label" for="h-list">Days off, one per line, like 2026-12-25 (optional)</label>
         <textarea class="field" id="h-list" rows="3" maxlength="20000"></textarea></div>
-      <p class="hint mt-1" id="h-note"></p>
+      <p class="hint mt-1" id="h-note" data-live="status"></p>
       <h2 class="mt-5 text-lg font-bold">Count business days</h2>
       <div class="mt-2 grid gap-4 sm:grid-cols-2">
         <div><label class="label" for="h-start">Start date</label><input class="field" id="h-start" type="date"></div>
@@ -88,7 +88,7 @@
         <div class="rounded-lg border border-stone-300 bg-stone-50 p-1"><div class="text-2xl font-bold sm:text-3xl" id="c-m">0</div><div class="text-sm text-stone-700">minutes</div></div>
         <div class="rounded-lg border border-stone-300 bg-stone-50 p-1"><div class="text-2xl font-bold sm:text-3xl" id="c-s">0</div><div class="text-sm text-stone-700">seconds</div></div>
       </div>
-      <p class="hint mt-2" id="c-status"></p>
+      <p class="hint mt-2" id="c-status" data-live="status"></p>
       <div class="mt-4"><label class="label" for="c-link">Share this link</label>
         <div class="flex flex-col gap-2 sm:flex-row"><input class="field" id="c-link" type="text" readonly><button type="button" class="btn" id="c-copy">Copy link</button></div></div>
     </section>
