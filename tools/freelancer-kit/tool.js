@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const KEY = 'everyday-tools:invoice';
   const num = window.ET.num, numErr = window.ET.numError;
+  const why = (text, max) => window.ET.bigError(text, max) || numErr(text); // too big, or the reader's reason, or ''
   const money = (cents, cur) => (cents < 0 ? '-' : '') + cur + (Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const niceDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }) : ''; };
 
@@ -20,6 +21,7 @@
       const id = 'it-' + key + '-' + i;
       const inp = el('input', { id, class: 'field', type: 'text', autocomplete: 'off', maxlength: key === 'desc' ? '120' : '12' });
       if (mode) inp.setAttribute('inputmode', mode);
+      if (key !== 'desc') inp.setAttribute('data-qty', '');
       inp.value = val;
       return el('div', { class: cls }, el('label', { class: 'label', for: id, text: label }), inp);
     };
@@ -40,15 +42,15 @@
     for (const [k, it] of itemVals().entries()) {
       if (it.d.trim() === '' && it.p.trim() === '') continue;
       const q = num(it.q), p = num(it.p);
-      if (!(q >= 0 && q <= 1e6)) return { err: numErr(it.q) ? 'Quantity in item ' + (k + 1) + ': ' + numErr(it.q) : 'Quantity in item ' + (k + 1) + ' must be a number from 0 to 1,000,000.' };
-      if (!(p >= 0 && p <= 1e9)) return { err: numErr(it.p) ? 'Price in item ' + (k + 1) + ': ' + numErr(it.p) : 'Price in item ' + (k + 1) + ' must be a number from 0 to 1,000,000,000.' };
+      if (!(q >= 0 && q <= 1e6)) return { err: why(it.q, 1e6) ? 'Quantity in item ' + (k + 1) + ': ' + why(it.q, 1e6) : 'Quantity in item ' + (k + 1) + ' must be a number from 0 to 1,000,000.' };
+      if (!(p >= 0 && p <= 1e9)) return { err: why(it.p, 1e9) ? 'Price in item ' + (k + 1) + ': ' + why(it.p, 1e9) : 'Price in item ' + (k + 1) + ' must be a number from 0 to 1,000,000,000.' };
       const unit = Math.round(p * 100);
       lines.push({ d: it.d.trim(), q, unit, amount: Math.round(q * unit) });
     }
     const sub = lines.reduce((a, l) => a + l.amount, 0);
     const taxPct = num($('i-tax').value), dv = num($('i-dval').value);
     if (!(taxPct >= 0 && taxPct <= 100)) return { err: numErr($('i-tax').value) || 'Tax must be between 0 and 100 percent.' };
-    if (!(dv >= 0 && dv <= 1e9)) return { err: numErr($('i-dval').value) || 'Discount must be a number of 0 or more.' };
+    if (!(dv >= 0 && dv <= 1e9)) return { err: why($('i-dval').value, 1e9) || 'Discount must be a number of 0 or more.' };
     let disc = $('i-dtype').value === 'pct' ? Math.round((sub * Math.min(dv, 100)) / 100) : Math.min(sub, Math.round(dv * 100));
     if ($('i-dtype').value === 'pct' && dv > 100) return { err: 'A percent discount cannot be more than 100.' };
     const taxable = sub - disc, tax = Math.round((taxable * taxPct) / 100);
@@ -138,7 +140,7 @@
   function rate() {
     const cur = $('r-cur').value, goal = num($('r-target').value), costs = num($('r-costs').value), tax = num($('r-tax').value), hrs = num($('r-hours').value), off = num($('r-off').value);
     const res = $('r-result'), det = $('r-detail');
-    const typed = ['r-target', 'r-costs', 'r-tax', 'r-hours', 'r-off'].map((id) => numErr($(id).value)).find(Boolean);
+    const typed = ['r-target', 'r-costs', 'r-tax', 'r-hours', 'r-off'].map((id) => (id === 'r-target' || id === 'r-costs' ? why($(id).value, 1e9) : numErr($(id).value))).find(Boolean);
     const bad = (m) => { res.textContent = typed || m; res.classList.add('text-red-800'); det.textContent = ''; };
     res.classList.remove('text-red-800');
     if (!(goal >= 0 && goal <= 1e9) || !(costs >= 0 && costs <= 1e9)) return bad('Income and costs must be numbers of 0 or more.');

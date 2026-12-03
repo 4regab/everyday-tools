@@ -39,7 +39,7 @@
         <div><label class="label" for="a-start">Start date</label><input class="field" id="a-start" type="date"></div>
         <div><label class="label" for="a-dir">Direction</label>
           <select class="field" id="a-dir"><option value="1">Add</option><option value="-1">Subtract</option></select></div>
-        <div><label class="label" for="a-n">How many</label><input class="field" id="a-n" type="text" inputmode="numeric" autocomplete="off" value="30"></div>
+        <div><label class="label" for="a-n">How many</label><input class="field" id="a-n" data-qty type="text" inputmode="numeric" autocomplete="off" value="30"></div>
         <div><label class="label" for="a-unit">Unit</label>
           <select class="field" id="a-unit"><option value="d">Days</option><option value="w">Weeks</option><option value="m">Months</option><option value="y">Years</option></select></div>
       </div>
@@ -61,7 +61,7 @@
       <h2 class="mt-5 text-lg font-bold">Add business days</h2>
       <div class="mt-2 grid gap-4 sm:grid-cols-2">
         <div><label class="label" for="hh-start">Start date</label><input class="field" id="hh-start" type="date"></div>
-        <div><label class="label" for="hh-n">Business days to add (negative goes back)</label><input class="field" id="hh-n" type="text" inputmode="numeric" autocomplete="off" value="10"></div>
+        <div><label class="label" for="hh-n">Business days to add (negative goes back)</label><input class="field" id="hh-n" data-qty type="text" inputmode="numeric" autocomplete="off" value="10"></div>
       </div>
       <p class="result mt-3" id="hh-result" role="status"></p>
     </section>

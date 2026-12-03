@@ -53,7 +53,7 @@
         <div><label class="label" for="i-tax">Tax (%)</label><input class="field" id="i-tax" type="text" inputmode="decimal" value="0" autocomplete="off"></div>
         <div><label class="label" for="i-dtype">Discount type</label>
           <select class="field" id="i-dtype"><option value="pct">Percent (%)</option><option value="amt">Amount</option></select></div>
-        <div><label class="label" for="i-dval">Discount</label><input class="field" id="i-dval" type="text" inputmode="decimal" value="0" autocomplete="off"></div>
+        <div><label class="label" for="i-dval">Discount</label><input class="field" id="i-dval" data-qty type="text" inputmode="decimal" value="0" autocomplete="off"></div>
         <div class="sm:col-span-3"><label class="label" for="i-notes">Notes and payment details</label><textarea class="field" id="i-notes" rows="3" maxlength="600"></textarea></div>
       </div>
       <p class="mt-3 text-sm text-red-800" id="i-problem" role="alert" hidden></p>
@@ -70,11 +70,11 @@
     <section class="card rounded-tl-none" id="p-rate" role="tabpanel" aria-labelledby="t-rate" hidden>
       <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label" for="r-cur">Currency symbol (you type it)</label><input class="field" id="r-cur" type="text" maxlength="5" value="$" autocomplete="off"></div>
-        <div><label class="label" for="r-target">Money you want to take home per year</label><input class="field" id="r-target" type="text" inputmode="decimal" value="50000" autocomplete="off"></div>
-        <div><label class="label" for="r-costs">Business costs per year (software, equipment, rent)</label><input class="field" id="r-costs" type="text" inputmode="decimal" value="5000" autocomplete="off"></div>
+        <div><label class="label" for="r-target">Money you want to take home per year</label><input class="field" id="r-target" data-qty type="text" inputmode="decimal" value="50000" autocomplete="off"></div>
+        <div><label class="label" for="r-costs">Business costs per year (software, equipment, rent)</label><input class="field" id="r-costs" data-qty type="text" inputmode="decimal" value="5000" autocomplete="off"></div>
         <div><label class="label" for="r-tax">Tax on your profit (%)</label><input class="field" id="r-tax" type="text" inputmode="decimal" value="20" autocomplete="off"></div>
-        <div><label class="label" for="r-hours">Billable hours per week</label><input class="field" id="r-hours" type="text" inputmode="decimal" value="25" autocomplete="off"></div>
-        <div><label class="label" for="r-off">Weeks off per year (holidays, sick days)</label><input class="field" id="r-off" type="text" inputmode="decimal" value="4" autocomplete="off"></div>
+        <div><label class="label" for="r-hours">Billable hours per week</label><input class="field" id="r-hours" data-qty type="text" inputmode="decimal" value="25" autocomplete="off"></div>
+        <div><label class="label" for="r-off">Weeks off per year (holidays, sick days)</label><input class="field" id="r-off" data-qty type="text" inputmode="decimal" value="4" autocomplete="off"></div>
       </div>
       <p class="result mt-4" id="r-result" role="status"></p>
       <p class="hint mt-2" id="r-detail"></p>

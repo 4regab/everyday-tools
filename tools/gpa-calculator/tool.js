@@ -5,6 +5,12 @@
   const { el } = window.ET;
   const $ = (id) => document.getElementById(id);
   const num = window.ET.num;
+  const MAX_CREDITS = 1000; // one row or one earlier total; the same limit is in every credits box
+  // Why a credits box (credits, ECTS, units, weight) cannot be used: a number that is too big, then the reader's reason, then the plain rule.
+  const creditProblem = (text, v, rule, row) => {
+    const bad = window.ET.bigError(text, MAX_CREDITS) || window.ET.numError(text);
+    return bad ? bad + (row == null ? '' : ' Row ' + (+row + 1) + '.') : rule;
+  };
   const fix = (x, d) => (Math.round(x * Math.pow(10, d) + 1e-9) / Math.pow(10, d)).toFixed(d);
   const say = (id, text, bad) => { const e = $(id); e.textContent = text; e.classList.toggle('text-red-800', !!bad); };
 
@@ -26,6 +32,7 @@
         } else {
           input = el('input', { id, class: 'field', type: 'text', autocomplete: 'off', maxlength: c.type === 'text' ? '60' : '10' });
           if (c.type === 'num') input.setAttribute('inputmode', 'decimal');
+          if (c.qty) input.setAttribute('data-qty', '');
         }
         input.value = (vals && vals[c.key] != null) ? vals[c.key] : c.v;
         row.append(el('div', { class: k === 0 ? 'col-span-3 sm:col-span-1' : '' }, el('label', { class: 'label', for: id, text: c.label }), input));
@@ -53,14 +60,14 @@
   const usRows = list('us', [
     { key: 'name', label: 'Course (optional)', type: 'text', v: '' },
     { key: 'grade', label: 'Grade', type: 'select', opts: US.map((g) => [g[0], g[0] + ' (' + g[1].toFixed(1) + ')']), v: 'A' },
-    { key: 'cred', label: 'Credits', type: 'num', v: '3' },
+    { key: 'cred', label: 'Credits', type: 'num', qty: true, v: '3' },
   ], [{ grade: 'A' }, { grade: 'B+', cred: '4' }], usCalc);
   function usCalc() {
     let pts = 0, cr = 0;
     for (const r of usRows()) {
       const c = num(r.cred);
       if (r.cred.trim() === '') continue;
-      if (!(c > 0)) return say('us-result', 'Credits must be a number above 0 (row ' + (+r.i + 1) + ').', true), say('us-detail', '');
+      if (!(c > 0 && c <= MAX_CREDITS)) return say('us-result', creditProblem(r.cred, c, 'Credits must be a number above 0 (row ' + (+r.i + 1) + ').', r.i), true), say('us-detail', '');
       pts += usPts[r.grade] * c; cr += c;
     }
     if (!cr) return say('us-result', 'Add a course with credits.'), say('us-detail', '');
@@ -68,7 +75,7 @@
     say('us-result', 'Term GPA: ' + fix(gpa, 2) + ' (' + fix(cr, 2).replace(/\.?0+$/, '') + ' credits)');
     const pg = num($('us-prev-gpa').value), pc = num($('us-prev-cr').value);
     if ($('us-prev-gpa').value.trim() === '' && $('us-prev-cr').value.trim() === '') return say('us-detail', 'Quality points: ' + fix(pts, 2) + ' divided by ' + fix(cr, 2).replace(/\.?0+$/, '') + ' credits. Add your earlier GPA and credits to see your cumulative GPA.');
-    if (!(pg >= 0 && pg <= 4.5) || !(pc >= 0)) return say('us-detail', 'For the cumulative GPA, type your earlier GPA (0 to 4.5) and credits.', true);
+    if (!(pg >= 0 && pg <= 4.5) || !(pc >= 0 && pc <= MAX_CREDITS)) return say('us-detail', creditProblem($('us-prev-cr').value, pc, 'For the cumulative GPA, type your earlier GPA (0 to 4.5) and credits.'), true);
     say('us-detail', 'Cumulative GPA: ' + fix((pg * pc + pts) / (pc + cr), 2) + ' over ' + fix(pc + cr, 2).replace(/\.?0+$/, '') + ' credits.');
   }
   $('us-prev-gpa').addEventListener('input', usCalc); $('us-prev-cr').addEventListener('input', usCalc);
@@ -77,7 +84,7 @@
   const ukRows = list('uk', [
     { key: 'name', label: 'Module (optional)', type: 'text', v: '' },
     { key: 'mark', label: 'Mark (%)', type: 'num', v: '' },
-    { key: 'w', label: 'Weight (credits or %)', type: 'num', v: '20' },
+    { key: 'w', label: 'Weight (credits or %)', type: 'num', qty: true, v: '20' },
   ], [{ mark: '70' }, { mark: '62' }, { mark: '58' }], ukCalc);
   function ukCalc() {
     let s = 0, w = 0;
@@ -85,7 +92,7 @@
       if (r.mark.trim() === '') continue;
       const m = num(r.mark), x = num(r.w);
       if (!(m >= 0 && m <= 100)) return say('uk-result', 'Marks must be between 0 and 100 (row ' + (+r.i + 1) + ').', true), say('uk-detail', '');
-      if (!(x > 0)) return say('uk-result', 'Weights must be above 0 (row ' + (+r.i + 1) + ').', true), say('uk-detail', '');
+      if (!(x > 0 && x <= MAX_CREDITS)) return say('uk-result', creditProblem(r.w, x, 'Weights must be above 0 (row ' + (+r.i + 1) + ').', r.i), true), say('uk-detail', '');
       s += m * x; w += x;
     }
     if (!w) return say('uk-result', 'Add a module with a mark.'), say('uk-detail', '');
@@ -121,14 +128,14 @@
   const deRows = list('de', [
     { key: 'name', label: 'Module (optional)', type: 'text', v: '' },
     { key: 'grade', label: 'Grade (1.0 best)', type: 'select', opts: DE.map((g) => [g, g]), v: '2.0' },
-    { key: 'ects', label: 'Credits (ECTS)', type: 'num', v: '5' },
+    { key: 'ects', label: 'Credits (ECTS)', type: 'num', qty: true, v: '5' },
   ], [{ grade: '1.3' }, { grade: '2.3', ects: '6' }, { grade: '2.0' }], deCalc);
   function deCalc() {
     let s = 0, w = 0, fails = 0;
     for (const r of deRows()) {
       if (r.ects.trim() === '') continue;
       const e = num(r.ects);
-      if (!(e > 0)) return say('de-result', 'Credits must be above 0 (row ' + (+r.i + 1) + ').', true), say('de-detail', '');
+      if (!(e > 0 && e <= MAX_CREDITS)) return say('de-result', creditProblem(r.ects, e, 'Credits must be above 0 (row ' + (+r.i + 1) + ').', r.i), true), say('de-detail', '');
       s += num(r.grade) * e; w += e;
       if (r.grade === '5.0') fails++;
     }
@@ -144,7 +151,7 @@
   const auRows = list('au', [
     { key: 'name', label: 'Subject (optional)', type: 'text', v: '' },
     { key: 'grade', label: 'Grade', type: 'select', opts: AU.map((g) => [g[0], g[1]]), v: 'HD' },
-    { key: 'units', label: 'Credit points or units', type: 'num', v: '6' },
+    { key: 'units', label: 'Credit points or units', type: 'num', qty: true, v: '6' },
   ], [{ grade: 'HD' }, { grade: 'D', units: '3' }], auCalc);
   function auCalc() {
     const f = num($('au-fail').value);
@@ -153,7 +160,7 @@
     for (const r of auRows()) {
       if (r.units.trim() === '') continue;
       const u = num(r.units);
-      if (!(u > 0)) return say('au-result', 'Units must be above 0 (row ' + (+r.i + 1) + ').', true), say('au-detail', '');
+      if (!(u > 0 && u <= MAX_CREDITS)) return say('au-result', creditProblem(r.units, u, 'Units must be above 0 (row ' + (+r.i + 1) + ').', r.i), true), say('au-detail', '');
       const p = r.grade === 'F' ? f : AU.find((g) => g[0] === r.grade)[2];
       s += p * u; w += u;
     }

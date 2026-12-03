@@ -165,7 +165,7 @@
       const cb = el('input', { type: 'checkbox', id: cid, class: 'h-6 w-6 shrink-0', 'data-i': String(i) });
       cb.checked = hadBoxes ? ticked.has(i) || i >= hadBoxes : true;
       $('e-eq-list').append(el('label', { class: 'flex min-h-11 items-center gap-2' }, cb, name));
-      const id = 'e-c-' + i, inp = el('input', { id, class: 'field', type: 'text', inputmode: 'decimal', autocomplete: 'off' });
+      const id = 'e-c-' + i, inp = el('input', { id, class: 'field', type: 'text', inputmode: 'decimal', autocomplete: 'off', 'data-qty': '' });
       inp.value = typed[i] || '';
       $('e-cu-list').append(el('div', {}, el('label', { class: 'label', for: id, text: name }), inp));
     });
@@ -234,7 +234,7 @@
     if (S.p.length < 2) return bad('e-msg', 'Add at least 2 people first.');
     if (S.e.length >= MAX_EXP) return bad('e-msg', 'Up to ' + MAX_EXP + ' expenses.');
     const a = parseCents($('e-amt').value);
-    if (!(a > 0)) return bad('e-msg', 'Type the amount as a number with at most 2 decimals, like 45.50.');
+    if (!(a > 0)) return bad('e-msg', window.ET.bigError($('e-amt').value, 999999999.99) || 'Type the amount as a number with at most 2 decimals, like 45.50.');
     const x = { d: $('e-desc').value.trim().slice(0, 60) || 'Expense', a, w: +$('e-payer').value };
     if ($('e-mode').value === 'eq') {
       x.q = [...document.querySelectorAll('#e-eq-list input:checked')].map((c) => +c.dataset.i);
