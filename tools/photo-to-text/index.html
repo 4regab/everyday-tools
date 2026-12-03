@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo to text: read the text in a picture (OCR) on your device</title>
+  <meta name="description" content="Pick or paste a picture and get the English text in it. Copy it or save it as a .txt file. The reading happens in your browser, so the picture never leaves your device.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Photo to text</h1>
+    <p class="mt-2 text-stone-700">Pick a picture, or paste one, and get the English text in it. Your picture stays on your device.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <p class="mt-4 rounded-lg border border-stone-400 bg-stone-50 p-3 text-sm text-stone-800">Reading text from a phone photo can be wrong. It works best on straight, sharp, high-contrast text, such as a screenshot or a scanned page. Always check the result.</p>
+
+    <section class="card mt-4" aria-labelledby="in-h">
+      <h2 id="in-h" class="sr-only">Picture</h2>
+      <label class="label" for="file">Picture (JPEG, PNG or WebP)</label>
+      <input class="field" id="file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+      <p class="hint mt-2">You can also paste a copied picture anywhere on this page (Ctrl+V, or paste on a phone).</p>
+      <img id="preview" class="mt-4 max-h-64 w-auto max-w-full rounded-lg border border-stone-300" alt="Your picture" hidden>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" class="btn" id="go" disabled>Read the text</button>
+      </div>
+      <p class="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" id="msg" role="status">Choose a picture to start.</p>
+      <div id="prog-wrap" class="mt-3" hidden>
+        <label class="label" for="prog">Progress</label>
+        <progress id="prog" class="h-4 w-full" max="100" value="0"></progress>
+      </div>
+    </section>
+
+    <section class="card mt-4" aria-labelledby="out-h">
+      <h2 id="out-h" class="text-xl font-bold">Result</h2>
+      <label class="label mt-2" for="out">Text found (you can edit it)</label>
+      <textarea class="field" id="out" rows="10" spellcheck="false"></textarea>
+      <div class="mt-3 flex flex-wrap gap-3">
+        <button type="button" class="btn" id="copy" disabled>Copy text</button>
+        <button type="button" class="btn-2" id="dl" disabled>Download .txt</button>
+      </div>
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">The page uses an open-source reading program called Tesseract. The program and its English word data are stored on this site, so the first reading takes a few seconds to start (about 7 MB, then your browser keeps it). Your picture is read on your device and is never sent anywhere. Big pictures are made smaller first so a phone does not run out of memory. Only English is supported. Handwriting, curved pages, glare and tiny text give poor results.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../vendor/tesseract/tesseract.min.js" defer></script>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>
