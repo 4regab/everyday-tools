@@ -1,0 +1,5 @@
+Files in this folder (all Apache License 2.0, see LICENSE):
+- tesseract.min.js and worker.min.js: Tesseract.js 6.0.1 (https://github.com/naptha/tesseract.js), dist/ folder of the npm package "tesseract.js".
+- core/tesseract-core-simd-lstm.wasm.js and core/tesseract-core-lstm.wasm.js: tesseract.js-core 6.1.2 (https://github.com/naptha/tesseract.js-core), which contains Tesseract OCR from Google and others compiled to WebAssembly. Its license is in core/LICENSE.
+- lang/eng.traineddata.gz: English language data "tessdata_best" (integer version, 4.0.0_best_int) from the npm package "@tesseract.js-data/eng" 1.0.0. The Tesseract language data is under the Apache License 2.0.
+The upstream npm packages do not ship a NOTICE file. This file lists where each part came from.
