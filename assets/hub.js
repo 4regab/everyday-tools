@@ -54,5 +54,5 @@
   });
   function fromHash() { if (location.hash === '#search') search.focus({ preventScroll: false }); }
   window.addEventListener('hashchange', fromHash);
-  fromHash();
+  document.addEventListener('DOMContentLoaded', fromHash); // after theme.js has shown the page: a hidden box cannot take focus
 })();

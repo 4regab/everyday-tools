@@ -91,7 +91,7 @@
   /* Header and footer */
   .site-header { @apply border-b border-stone-300 bg-surface; min-height: var(--header-h); }
   .site-header-in { @apply mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4; min-height: var(--header-h); }
-  .brand { @apply inline-flex min-h-11 items-center whitespace-nowrap gap-1.5 text-[15px] font-semibold sm:gap-2 sm:text-lg text-stone-900 no-underline; }
+  .brand { @apply inline-flex min-h-11 min-w-11 items-center whitespace-nowrap gap-1.5 text-[15px] font-semibold sm:gap-2 sm:text-lg text-stone-900 no-underline; }
   .nav { @apply flex items-center gap-1 sm:gap-2; }
   .navlink { @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-stone-800 no-underline hover:bg-stone-100 sm:px-3; }
   .theme-switch { @apply inline-flex items-center rounded-lg border border-stone-500 bg-stone-50 p-0.5; }

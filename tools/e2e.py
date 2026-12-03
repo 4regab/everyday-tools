@@ -1806,6 +1806,7 @@ def run_vp(p, vp_name, vp):
 
         # -- disclosure (UI SDK collapsible): How it works and Limits start closed
         pg = open_page('cooking', 'tools/cooking-converter/index.html')
+        pg.wait_for_selector('#limits button[aria-expanded]')
         st = lambda i: pg.get_attribute(f'#{i} button', 'aria-expanded')
         check(f'{vp_name} disclosure: How it works and Limits start closed', st('how') == 'false' and st('limits') == 'false' and pg.is_hidden('#how ~ ui-collapsible-panel, ui-collapsible:has(#how) ui-collapsible-panel'))
         pg.click('#how button'); check(f'{vp_name} disclosure: clicking How it works opens it', st('how') == 'true' and 'milliliters' in pg.inner_text('main'))
@@ -1821,6 +1822,7 @@ def run_vp(p, vp_name, vp):
             check(f'{vp_name} {key}: the tool is on the first screen (first control at {top[0] if top else "?"} px of {top[1] if top else "?"})', bool(top) and top[0] < top[1] - 100, top)
             fl = pg.locator('#site-footer a', has_text='Report a problem with this tool')
             check(f'{vp_name} {key}: Report a problem link is in the footer and carries the tool', fl.count() == 1 and ('tool=' + path.split('/')[1]) in fl.get_attribute('href'))
+            pg.wait_for_selector('#limits button[aria-expanded]'); pg.wait_for_selector('#how button[aria-expanded]')  # the UI SDK starts a moment after the page
             check(f'{vp_name} {key}: Limits section exists and starts closed', pg.get_attribute('#limits button', 'aria-expanded') == 'false' and pg.get_attribute('#how button', 'aria-expanded') == 'false')
             check(f'{vp_name} {key}: no ad slot is shown while ads are off', pg.evaluate("[...document.querySelectorAll('[data-ad-slot]')].every((e) => getComputedStyle(e).display === 'none')") and pg.evaluate('document.documentElement.dataset.ads') == 'off')
             tabs = pg.locator('[role=tab]')
