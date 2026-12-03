@@ -23,7 +23,7 @@
   }
   function clearOut() {
     svgText = '';
-    stage.replaceChildren();
+    stage.replaceChildren(); stage.hidden = true; $('stage-hint').hidden = true;
     $('dl-svg').disabled = true; $('dl-png').disabled = true;
   }
 
@@ -65,7 +65,7 @@
       const { svg: raw } = await window.mermaid.render(id, text);
       if (mine !== ticket) return;
       const { svg, w, h } = finish(raw);
-      stage.replaceChildren(document.importNode(svg, true));
+      stage.replaceChildren(document.importNode(svg, true)); stage.hidden = false; $('stage-hint').hidden = false;
       stage.firstChild.style.maxWidth = 'none';
       svgText = new XMLSerializer().serializeToString(svg);
       $('dl-svg').disabled = false; $('dl-png').disabled = false;

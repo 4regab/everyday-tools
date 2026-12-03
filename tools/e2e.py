@@ -19,6 +19,7 @@ ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = json.load(open(ROOT + '/tools.json'))['tools']
 FX = os.environ.get('FIXTURES') or ROOT + '/../evidence/step2/fixtures'
+FX3 = os.environ.get('FIXTURES3') or ROOT + '/../evidence/step3/fixtures'
 os.makedirs(OUT + '/shots', exist_ok=True)
 os.makedirs(OUT + '/downloads', exist_ok=True)
 try:
@@ -41,7 +42,10 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('free', 'tools/freelancer-kit/index.html'),
          ('cv', 'tools/cv-builder/index.html'),
          ('study', 'tools/study-kit/index.html'),
-         ('split', 'tools/bill-splitter/index.html')]
+         ('split', 'tools/bill-splitter/index.html'),
+         ('diagram', 'tools/text-to-diagram/index.html'), ('ocr', 'tools/photo-to-text/index.html'),
+         ('beaut', 'tools/screenshot-beautifier/index.html'), ('audio', 'tools/audio-tools/index.html'),
+         ('privacy', 'tools/privacy-checker/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -88,6 +92,12 @@ def photo_smoke(g):
     return 'KB' in g.inner_text('#img-s1')
 
 
+def ocr_smoke(g):
+    g.set_input_files('#file', FX3 + '/ocr-text.png'); g.wait_for_function("!document.getElementById('go').disabled")
+    g.click('#go'); g.wait_for_function("/^(Done|No text|Reading failed)/.test(document.getElementById('msg').textContent)", timeout=120000)
+    return 'quick brown fox' in g.input_value('#out').lower()
+
+
 def download_to(pg, selector, name):
     with pg.expect_download(timeout=60000) as d:
         pg.click(selector)
@@ -106,7 +116,7 @@ def decode(png_bytes):
 
 def run_vp(p, vp_name, vp):
     print('\n=== ' + vp_name + ' ' + str(vp) + ' ===', flush=True)
-    ctx = p.chromium.launch(executable_path=os.environ.get('CHROME') or None).new_context(viewport=vp, is_mobile=(vp_name == 'phone'), has_touch=(vp_name == 'phone'), accept_downloads=True, locale='en-US', timezone_id='America/Los_Angeles')
+    ctx = p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']).new_context(viewport=vp, is_mobile=(vp_name == 'phone'), has_touch=(vp_name == 'phone'), accept_downloads=True, locale='en-US', timezone_id='America/Los_Angeles')
     try:
         ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE.rstrip('/'))
     except Exception:
@@ -796,6 +806,196 @@ def run_vp(p, vp_name, vp):
 
     # STEP2-SECTIONS-HERE
 
+    # ---------- STEP 3 ----------
+    from PIL import Image
+    import wave as _wave
+
+    # ---------- text to diagram ----------
+    if sel_ok('diagram'):
+        pg = open_page('diagram', 'tools/text-to-diagram/index.html')
+        pg.wait_for_selector('#stage svg', timeout=30000)
+        for key, word in [('flow', 'Take an umbrella'), ('dfd', '1 Check login'), ('seq', 'Press Log in'), ('er', 'CUSTOMER')]:
+            pg.select_option('#starter', key)
+            pg.wait_for_function("document.getElementById('msg').textContent.startsWith('Drawn')", timeout=20000)
+            pg.wait_for_function(f"document.getElementById('stage').textContent.includes({json.dumps(word)})", timeout=5000)
+            check(f'{vp_name} diagram: starter "{key}" renders and shows "{word}"', pg.locator('#stage svg').count() == 1 and word in pg.inner_text('#stage'), pg.inner_text('#msg'))
+            shot(pg, 'diagram', key)
+        check(f'{vp_name} diagram: no script or HTML label elements in the drawing (htmlLabels off)', pg.locator('#stage foreignObject').count() == 0 and pg.locator('#stage script').count() == 0)
+        pg.fill('#src', 'flowchart TD\n A --> \n B ]]]')
+        pg.wait_for_function("document.getElementById('msg').textContent.startsWith('Mermaid could not read')", timeout=10000)
+        check(f'{vp_name} diagram: syntax error shows a plain message and the old picture is cleared', 'line' in pg.inner_text('#msg') and pg.locator('#stage svg').count() == 0 and pg.is_disabled('#dl-svg'), pg.inner_text('#msg'))
+        shot(pg, 'diagram', 'error')
+        pg.fill('#src', 'a' * 5001); pg.wait_for_function("document.getElementById('msg').textContent.includes('too long')", timeout=10000)
+        check(f'{vp_name} diagram: text over 5000 characters is refused', 'too long' in pg.inner_text('#msg'), pg.inner_text('#msg'))
+        pg.fill('#src', 'flowchart TD\n A["<img src=x onerror=window.__x=1>"] --> B["<script>window.__y=1</script>"]\n click A "javascript:window.__z=1"')
+        pg.wait_for_function("document.getElementById('msg').textContent.length > 0 && !document.getElementById('msg').textContent.startsWith('Drawing')", timeout=10000); pg.wait_for_timeout(500)
+        check(f'{vp_name} diagram: HTML and script in labels do not run (strict mode)', pg.evaluate('[window.__x, window.__y, window.__z]') == [None, None, None] and pg.locator('#stage img').count() == 0, pg.inner_text('#msg')[:80])
+        pg.select_option('#starter', 'seq'); pg.wait_for_function("document.getElementById('stage').textContent.includes('Press Log in')")
+        f = download_to(pg, '#dl-svg', f'{vp_name}-diagram.svg'); svg = open(f, encoding='utf-8').read()
+        check(f'{vp_name} diagram: SVG download is a real SVG with a size and no foreignObject', svg.startswith('<?xml') and '<svg' in svg and re.search(r'width="\d+"', svg) and re.search(r'height="\d+"', svg) and 'foreignObject' not in svg and 'Press Log in' in svg, svg[:120])
+        sw, sh = int(re.search(r'<svg[^>]* width="(\d+)"', svg).group(1)), int(re.search(r'<svg[^>]* height="(\d+)"', svg).group(1))
+        if pg.is_visible('#dl-png'):
+            f = download_to(pg, '#dl-png', f'{vp_name}-diagram.png'); im = Image.open(f)
+            check(f'{vp_name} diagram: PNG download works ({im.size}) and is a multiple of the SVG size {sw}x{sh}', im.format == 'PNG' and im.size[0] % sw == 0 and im.size[0] // sw == im.size[1] // sh and im.size[0] // sw >= 1, im.size)
+        else:
+            check(f'{vp_name} diagram: PNG hidden, and the page says why', 'hidden because' in pg.inner_text('#png-note'))
+        audit(pg, 'diagram'); pg.close()
+
+    # ---------- photo to text ----------
+    if sel_ok('ocr'):
+        pg = open_page('ocr', 'tools/photo-to-text/index.html')
+        check(f'{vp_name} ocr: page warns that phone photos can be read badly', 'can be wrong' in pg.inner_text('main') and 'high-contrast' in pg.inner_text('main'))
+        pg.set_input_files('#file', FX3 + '/ocr-text.png'); pg.wait_for_function("!document.getElementById('go').disabled")
+        pg.click('#go')
+        pg.wait_for_function("/^(Done|No text|Reading failed)/.test(document.getElementById('msg').textContent)", timeout=180000)
+        text = pg.input_value('#out')
+        check(f'{vp_name} ocr: known words are read from the test picture', all(w in text.lower() for w in ['quick brown fox', 'lazy dog', '4821', 'friday', 'maria santos']), (pg.inner_text('#msg'), text))
+        check(f'{vp_name} ocr: Tesseract worker, core and English data all came from our own host', all(any(s in u and urlparse(u).netloc == HOST for u in requests) for s in ['vendor/tesseract/worker.min.js', 'vendor/tesseract/core/tesseract-core', 'vendor/tesseract/lang/eng.traineddata.gz']), [u for u in requests if 'tesseract' in u][:6])
+        shot(pg, 'ocr', 'result'); audit(pg, 'ocr')
+        pg.click('#copy'); check(f'{vp_name} ocr: Copy text copies the result', pg.evaluate('navigator.clipboard.readText()') == text)
+        pg.fill('#out', text + ' edited')
+        f = download_to(pg, '#dl', f'{vp_name}-ocr.txt'); check(f'{vp_name} ocr: Download .txt saves the edited text', open(f, encoding='utf-8').read() == text + ' edited')
+        pg.set_input_files('#file', FX + '/notpdf.pdf'); check(f'{vp_name} ocr: a non-image file gets a message', 'not supported' in pg.inner_text('#msg') and pg.is_disabled('#go'), pg.inner_text('#msg'))
+        pg.set_input_files('#file', FX + '/photo.heic'); check(f'{vp_name} ocr: HEIC gets a clear message', 'HEIC' in pg.inner_text('#msg'), pg.inner_text('#msg'))
+        big = f'{OUT}/downloads/big-4000x3000.png'; Image.new('RGB', (4000, 3000), 'white').save(big)
+        pg.set_input_files('#file', big); pg.wait_for_function("!document.getElementById('go').disabled")
+        check(f'{vp_name} ocr: a 4000 x 3000 picture is scaled down to 2000 x 1500 before reading', 'scaled down to 2000 x 1500' in pg.inner_text('#msg'), pg.inner_text('#msg'))
+        pg.click('#go'); pg.wait_for_function("/^(Done|No text|Reading failed)/.test(document.getElementById('msg').textContent)", timeout=120000)
+        check(f'{vp_name} ocr: a blank picture says no text was found', pg.inner_text('#msg').startswith('No text'), pg.inner_text('#msg'))
+        os.remove(big); pg.close()
+
+    # ---------- screenshot beautifier ----------
+    if sel_ok('beaut'):
+        pg = open_page('beaut', 'tools/screenshot-beautifier/index.html')
+        pg.set_input_files('#file', FX3 + '/shot-400x300.png'); pg.wait_for_function("!document.getElementById('dl').disabled")
+        pg.select_option('#bg', 'solid:#ffffff'); pg.select_option('#shadow', '0')
+        BLUE = (30, 90, 200)
+        def grab(name):
+            f = download_to(pg, '#dl', f'{vp_name}-beaut-{name}.png'); im = Image.open(f).convert('RGB'); return im
+        im = grab('none')
+        check(f'{vp_name} beaut: no frame, padding 64 -> 528 x 428', im.size == (528, 428), im.size)
+        check(f'{vp_name} beaut: corner pixel is the white background', im.getpixel((0, 0)) == (255, 255, 255), im.getpixel((0, 0)))
+        check(f'{vp_name} beaut: rounded corner (radius 16) shows the background where a square corner would be blue', im.getpixel((65, 65)) == (255, 255, 255) and im.getpixel((80, 80)) == BLUE, (im.getpixel((65, 65)), im.getpixel((80, 80))))
+        check(f'{vp_name} beaut: middle pixel is the screenshot color', im.getpixel((264, 214)) == BLUE, im.getpixel((264, 214)))
+        pg.evaluate("() => { const r = document.getElementById('rad'); r.value = 0; r.dispatchEvent(new Event('input')); }")
+        im = grab('square'); check(f'{vp_name} beaut: radius 0 gives a square corner (pixel 65,65 is the screenshot)', im.getpixel((65, 65)) == BLUE, im.getpixel((65, 65)))
+        pg.evaluate("() => { const r = document.getElementById('rad'); r.value = 16; r.dispatchEvent(new Event('input')); const p = document.getElementById('pad'); p.value = 20; p.dispatchEvent(new Event('input')); }")
+        im = grab('pad20'); check(f'{vp_name} beaut: padding 20 -> 440 x 340', im.size == (440, 340), im.size)
+        pg.evaluate("() => { const p = document.getElementById('pad'); p.value = 64; p.dispatchEvent(new Event('input')); }")
+        pg.select_option('#frame', 'browser'); im = grab('browser')
+        check(f'{vp_name} beaut: browser frame adds a 44 px bar -> 528 x 472, bar is gray, red dot present', im.size == (528, 472) and im.getpixel((64 + 100, 64 + 4)) == (231, 229, 228) and im.getpixel((64 + 22, 64 + 22)) == (239, 68, 68), (im.size, im.getpixel((164, 68)), im.getpixel((86, 86))))
+        shot(pg, 'beaut', 'browser')
+        pg.select_option('#frame', 'phone'); im = grab('phone')
+        check(f'{vp_name} beaut: phone frame adds a 16 px bezel -> 560 x 460, bezel is dark', im.size == (560, 460) and im.getpixel((64 + 8, 64 + 200)) == (17, 24, 39) and im.getpixel((280, 230)) == BLUE, (im.size, im.getpixel((72, 264))))
+        shot(pg, 'beaut', 'phone')
+        pg.select_option('#frame', 'none'); pg.select_option('#bg', 'custom'); pg.fill('#custom', '#fde68a'); im = grab('custom')
+        check(f'{vp_name} beaut: own color #fde68a used as the background', im.getpixel((0, 0)) == (253, 230, 138), im.getpixel((0, 0)))
+        pg.select_option('#bg', 'grad:#f97316,#ec4899'); im = grab('gradient')
+        a, b = im.getpixel((0, 0)), im.getpixel((527, 427))
+        check(f'{vp_name} beaut: gradient runs from orange (top left) to pink (bottom right)', abs(a[0] - 249) < 6 and abs(a[2] - 22) < 12 and abs(b[0] - 236) < 8 and abs(b[2] - 153) < 12, (a, b))
+        shot(pg, 'beaut', 'gradient'); audit(pg, 'beaut')
+        pg.set_input_files('#file', FX + '/notpdf.pdf'); check(f'{vp_name} beaut: a non-image file gets a message', 'not supported' in pg.inner_text('#msg'), pg.inner_text('#msg'))
+        pg.close()
+
+    # ---------- audio tools ----------
+    if sel_ok('audio'):
+        pg = open_page('audio', 'tools/audio-tools/index.html')
+        pg.set_input_files('#tr-file', FX3 + '/tone-6s.wav'); pg.wait_for_selector('#tr-stage:not([hidden])')
+        check(f'{vp_name} audio: 6 second test WAV opens', 'Opened: 6.00 seconds' in pg.inner_text('#tr-msg'), pg.inner_text('#tr-msg'))
+        shot(pg, 'audio', 'trim-open'); audit(pg, 'audio')
+        pg.fill('#tr-start', '1.5'); pg.fill('#tr-end', '4'); pg.wait_for_timeout(200)
+        check(f'{vp_name} audio: selection text says 2.50 s of 6.00 s', 'Selected 2.50 s of 6.00 s' in pg.inner_text('#tr-info'), pg.inner_text('#tr-info'))
+        f = download_to(pg, '#tr-dl', f'{vp_name}-trim.wav'); w = _wave.open(f)
+        dur = w.getnframes() / w.getframerate()
+        check(f'{vp_name} audio: trimmed WAV is 2.50 s ({dur:.3f}), stereo, 16-bit', abs(dur - 2.5) < 0.01 and w.getnchannels() == 2 and w.getsampwidth() == 2, (dur, w.getnchannels()))
+        frames = w.readframes(w.getnframes()); w.close()
+        check(f'{vp_name} audio: trimmed WAV is not silent', any(b != 0 for b in frames[:4000]))
+        box = pg.locator('#tr-wave').bounding_box()
+        pg.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + 80); pg.mouse.down(); pg.mouse.move(box['x'] + box['width'] * 0.75, box['y'] + 80, steps=4); pg.mouse.up()
+        check(f'{vp_name} audio: dragging the end handle on the waveform changes the end time (4.00 -> about 4.5)', abs(float(pg.input_value('#tr-end')) - 4.5) < 0.2 and float(pg.input_value('#tr-start')) == 1.5, (pg.input_value('#tr-start'), pg.input_value('#tr-end')))
+        pg.fill('#tr-start', '5'); pg.fill('#tr-end', '1'); pg.dispatch_event('#tr-end', 'change')
+        check(f'{vp_name} audio: start after end is corrected (end stays after start)', float(pg.input_value('#tr-end')) > float(pg.input_value('#tr-start')), (pg.input_value('#tr-start'), pg.input_value('#tr-end')))
+        pg.fill('#tr-start', '0'); pg.fill('#tr-end', '6'); pg.click('#tr-play'); pg.wait_for_timeout(300)
+        check(f'{vp_name} audio: Play selection starts playing (button becomes Stop playing)', pg.inner_text('#tr-play') == 'Stop playing', pg.inner_text('#tr-play')); pg.click('#tr-play')
+        shot(pg, 'audio', 'trim')
+        pg.set_input_files('#tr-file', FX + '/notpdf.pdf'); pg.wait_for_function("document.getElementById('tr-msg').textContent.includes('could not read')", timeout=10000)
+        check(f'{vp_name} audio: a non-audio file gets a plain message', pg.is_hidden('#tr-stage'), pg.inner_text('#tr-msg'))
+        bigf = f'{OUT}/downloads/big-101mb.wav'
+        with open(bigf, 'wb') as fh: fh.truncate(101 * 1024 * 1024)
+        pg.set_input_files('#tr-file', bigf); check(f'{vp_name} audio: a 101 MB file is refused by the size limit', 'limit is 100 MB' in pg.inner_text('#tr-msg'), pg.inner_text('#tr-msg'))
+        pg.click('#t-extract'); pg.set_input_files('#ex-file', bigf); check(f'{vp_name} audio: a 101 MB video is refused by the size limit', 'limit is 100 MB' in pg.inner_text('#ex-msg'), pg.inner_text('#ex-msg')); os.remove(bigf)
+        for fname in ['clip-4s.webm', 'clip-4s.mp4']:
+            pg.set_input_files('#ex-file', FX3 + '/' + fname); pg.wait_for_function("!document.getElementById('ex-dl').disabled || document.getElementById('ex-msg').textContent.includes('could not read')", timeout=20000)
+            if pg.is_enabled('#ex-dl'):
+                f = download_to(pg, '#ex-dl', f'{vp_name}-extract-{fname}.wav'); w = _wave.open(f); dur = w.getnframes() / w.getframerate(); fr = w.readframes(w.getnframes()); w.close()
+                check(f'{vp_name} audio: audio track of {fname} extracted as a WAV of {dur:.2f} s (video is 4 s)', abs(dur - 4) < 0.15 and any(b != 0 for b in fr[:20000]), dur)
+            else:
+                check(f'{vp_name} audio: {fname} could not be decoded by this browser and the page said so plainly', 'could not read the sound' in pg.inner_text('#ex-msg') and fname.endswith('.mp4'), pg.inner_text('#ex-msg'))
+        pg.set_input_files('#ex-file', FX + '/notpdf.pdf'); pg.wait_for_function("document.getElementById('ex-msg').textContent.includes('could not read')", timeout=10000)
+        check(f'{vp_name} audio: a file with no sound gets a plain message and no download', pg.is_disabled('#ex-dl'), pg.inner_text('#ex-msg'))
+        shot(pg, 'audio', 'extract')
+        pg.click('#t-record')
+        check(f'{vp_name} audio: recorder page says the file is not MP3', 'not an MP3' in pg.inner_text('#p-record'))
+        pg.click('#rc-start'); pg.wait_for_function("!document.getElementById('rc-stop').disabled", timeout=10000); pg.wait_for_timeout(2200); pg.click('#rc-stop')
+        pg.wait_for_selector('#rc-out:not([hidden])', timeout=10000)
+        with pg.expect_download() as d: pg.click('#rc-dl')
+        rf = f'{OUT}/downloads/{vp_name}-recording.' + d.value.suggested_filename.split('.')[-1]; d.value.save_as(rf)
+        check(f'{vp_name} audio: recording saved ({d.value.suggested_filename}, {os.path.getsize(rf)} bytes), message says not MP3', os.path.getsize(rf) > 1000 and d.value.suggested_filename.split('.')[-1] in ('webm', 'm4a', 'ogg') and 'not MP3' in pg.inner_text('#rc-msg'), pg.inner_text('#rc-msg'))
+        shot(pg, 'audio', 'record'); audit(pg, 'audio-record'); pg.close()
+        # microphone denied: a browser with a fake device but no automatic permission
+        b2 = p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--use-fake-device-for-media-stream'])
+        p2 = b2.new_context(viewport=vp).new_page(); p2.goto(BASE + 'tools/audio-tools/index.html#record'); p2.wait_for_selector('#site-header a'); p2.click('#rc-start'); p2.wait_for_timeout(1500)
+        check(f'{vp_name} audio: microphone denied gives a plain message and the button works again', 'microphone is blocked' in p2.inner_text('#rc-msg') and p2.is_enabled('#rc-start'), p2.inner_text('#rc-msg'))
+        shot(p2, 'audio', 'mic-denied'); b2.close()
+
+    # ---------- privacy checker ----------
+    if sel_ok('privacy'):
+        pg = open_page('privacy', 'tools/privacy-checker/index.html')
+        pg.set_input_files('#ph-file', FX3 + '/gps.jpg'); pg.wait_for_selector('#ph-before:not([hidden])')
+        rows = pg.inner_text('#ph-rows')
+        check(f'{vp_name} privacy: JPEG shows camera, date, software, orientation, XMP, comment', all(s in rows for s in ['TestCam Model X1', '2026:11:28 09:41:07', 'EditorPro 2.1', 'Normal', 'XMP block\tPresent', 'hello comment']), rows)
+        check(f'{vp_name} privacy: GPS 14.5995, 120.984167 is shown as text with a map link that is not a link', '14.599500, 120.984167' in rows and 'openstreetmap.org/?mlat=14.599500&mlon=120.984167' in pg.input_value('#ph-map') and pg.locator('#ph-gps a').count() == 0, pg.input_value('#ph-map'))
+        shot(pg, 'privacy', 'before'); audit(pg, 'privacy')
+        pg.click('#ph-strip'); pg.wait_for_selector('#ph-after:not([hidden])')
+        f = download_to(pg, '#ph-dl', f'{vp_name}-gps-clean.jpg'); a = open(FX3 + '/gps.jpg', 'rb').read(); SOS = a.index(b'\xff\xda'); c = open(f, 'rb').read(); im = Image.open(f); im.load()
+        check(f'{vp_name} privacy: cleaned JPEG has no Exif, XMP or comment bytes', b'Exif' not in c and b'ns.adobe.com' not in c and b'hello comment' not in c and not dict(im.getexif()), len(c))
+        check(f'{vp_name} privacy: cleaned JPEG still opens ({im.size}) and the picture data (from the scan start to the end) is byte for byte the same ({len(a) - SOS} bytes)', im.size == (320, 240) and a[SOS:] == c[c.index(b'\xff\xda'):])
+        check(f'{vp_name} privacy: pixels are identical to the original', list(Image.open(FX3 + '/gps.jpg').convert('RGB').getdata()) == list(im.convert('RGB').getdata()))
+        check(f'{vp_name} privacy: after-list says nothing found, sizes are shown', 'No hidden details found in the new file' in pg.inner_text('#ph-after-msg') and 'KB before' in pg.inner_text('#ph-after-msg'), pg.inner_text('#ph-after-msg'))
+        shot(pg, 'privacy', 'after')
+        pg.set_input_files('#ph-file', FX3 + '/rotated.jpg'); pg.wait_for_selector('#ph-before:not([hidden])')
+        check(f'{vp_name} privacy: rotated JPEG warns it may show sideways and offers a re-save', pg.is_visible('#ph-warn') and pg.is_visible('#ph-resave'))
+        pg.click('#ph-resave'); pg.wait_for_selector('#ph-after:not([hidden])'); f = download_to(pg, '#ph-dl', f'{vp_name}-rotated-resaved.jpg'); im = Image.open(f)
+        check(f'{vp_name} privacy: re-saved JPEG is turned upright (240 x 320) with no Exif', im.size == (240, 320) and not dict(im.getexif()), im.size)
+        pg.set_input_files('#ph-file', FX3 + '/meta.png'); pg.wait_for_selector('#ph-before:not([hidden])')
+        check(f'{vp_name} privacy: PNG shows its text notes', 'Software: EditorPro 2.1' in pg.inner_text('#ph-rows') and 'Author: Maria Santos' in pg.inner_text('#ph-rows'))
+        pg.click('#ph-strip'); pg.wait_for_selector('#ph-after:not([hidden])'); f = download_to(pg, '#ph-dl', f'{vp_name}-meta-clean.png'); im = Image.open(f)
+        check(f'{vp_name} privacy: cleaned PNG has no text notes and keeps its size', im.format == 'PNG' and im.size == (320, 240) and not im.info.get('Author') and b'Maria' not in open(f, 'rb').read())
+        pg.set_input_files('#ph-file', FX3 + '/meta.webp'); pg.wait_for_selector('#ph-before:not([hidden])')
+        check(f'{vp_name} privacy: WebP shows camera and GPS', 'TestCam Model X1' in pg.inner_text('#ph-rows') and '14.599500, 120.984167' in pg.inner_text('#ph-rows'))
+        check(f'{vp_name} privacy: page says WebP re-save lowers quality', 'lowers the quality' in pg.inner_text('#ph-how'))
+        pg.click('#ph-strip'); pg.wait_for_selector('#ph-after:not([hidden])'); f = download_to(pg, '#ph-dl', f'{vp_name}-meta-clean.webp'); im = Image.open(f)
+        check(f'{vp_name} privacy: cleaned WebP has no Exif and keeps its size', im.format == 'WEBP' and im.size == (320, 240) and not dict(im.getexif()) and b'TestCam' not in open(f, 'rb').read())
+        pg.set_input_files('#ph-file', FX3 + '/plain.jpg'); pg.wait_for_function("document.getElementById('ph-msg').textContent.startsWith('No hidden details')")
+        check(f'{vp_name} privacy: a JPEG with nothing hidden says so', True)
+        pg.set_input_files('#ph-file', FX + '/notpdf.pdf'); check(f'{vp_name} privacy: a non-photo file gets a plain message', 'not a JPEG, PNG or WebP' in pg.inner_text('#ph-msg') and pg.is_hidden('#ph-before'), pg.inner_text('#ph-msg'))
+        pg.set_input_files('#ph-file', FX + '/photo.heic'); check(f'{vp_name} privacy: HEIC gets a clear message', 'HEIC' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg'))
+        # damaged JPEG: keeps the first bytes only
+        bad = f'{OUT}/downloads/damaged.jpg'; open(bad, 'wb').write(open(FX3 + '/gps.jpg', 'rb').read()[:300])
+        pg.set_input_files('#ph-file', bad); check(f'{vp_name} privacy: a cut-off JPEG gives a message, no script error', 'could not be read' in pg.inner_text('#ph-msg') or 'No hidden' in pg.inner_text('#ph-msg') or 'Hidden' in pg.inner_text('#ph-msg'), pg.inner_text('#ph-msg')); os.remove(bad)
+        # password
+        pg.click('#t-pass')
+        check(f'{vp_name} privacy: password page says it cannot check leaks and nothing leaves the device', 'cannot check whether your password has leaked' in pg.inner_text('#p-pass') and 'never leaves your device' in pg.inner_text('#p-pass'))
+        check(f'{vp_name} privacy: password field is masked, not autofilled or saved', pg.get_attribute('#pw', 'type') == 'password' and pg.get_attribute('#pw', 'autocomplete') == 'new-password' and pg.get_attribute('#pw', 'name') is None and pg.evaluate("document.getElementById('pw').form") is None)
+        pg.fill('#pw', 'password1'); weak = pg.inner_text('#pw-rating'); wt = pg.inner_text('#pw-time')
+        pg.fill('#pw', 'correct horse battery staple'); strong = pg.inner_text('#pw-rating')
+        check(f'{vp_name} privacy: weak "password1" and strong passphrase get different ratings', weak != strong and weak.startswith('Rating: Very weak') and strong.startswith('Rating: Very strong'), (weak, strong))
+        pg.fill('#pw', 'password1'); check(f'{vp_name} privacy: weak password shows a warning or tips', pg.inner_text('#pw-warn') != '' or pg.locator('#pw-tips li').count() > 0)
+        pg.check('#pw-show'); check(f'{vp_name} privacy: Show the password toggles the field', pg.get_attribute('#pw', 'type') == 'text'); pg.uncheck('#pw-show')
+        check(f'{vp_name} privacy: the password is not in the URL, storage or cookies', 'password1' not in pg.url and pg.evaluate("[localStorage.length, sessionStorage.length, document.cookie]") == [0, 0, ''])
+        shot(pg, 'privacy', 'password'); audit(pg, 'privacy-pass'); pg.close()
+
+
     # ---------- network and errors ----------
     foreign = sorted({u for u in requests if not u.startswith(('data:', 'blob:')) and urlparse(u).netloc != HOST})
     check(f'{vp_name}: every request went to {HOST} ({len(requests)} requests)', not foreign, foreign[:5])
@@ -812,6 +1012,11 @@ def run_vp(p, vp_name, vp):
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
         'photo': lambda g: photo_smoke(g),
         'free': lambda g: (g.fill('#it-desc-0', 'x') or g.fill('#it-price-0', '10') or True) and '$10.00' in g.inner_text('#invoice'),
+        'diagram': lambda g: (g.wait_for_selector('#stage svg') or True) and 'Take an umbrella' in g.inner_text('#stage'),
+        'ocr': lambda g: ocr_smoke(g),
+        'beaut': lambda g: (g.set_input_files('#file', FX3 + '/shot-400x300.png') or g.wait_for_function("!document.getElementById('dl').disabled") or True) and '528 x 428' in g.inner_text('#size'),
+        'audio': lambda g: (g.set_input_files('#tr-file', FX3 + '/tone-6s.wav') or g.wait_for_selector('#tr-stage:not([hidden])') or True) and 'Opened: 6.00' in g.inner_text('#tr-msg'),
+        'privacy': lambda g: (g.set_input_files('#ph-file', FX3 + '/gps.jpg') or g.wait_for_selector('#ph-before:not([hidden])') or True) and 'TestCam' in g.inner_text('#ph-rows'),
         'split': lambda g: (g.fill('#sp-name', 'Off') or g.click('#sp-addp') or True) and g.locator('#sp-people li').count() == 1,
         'study': lambda g: (g.fill('#fc-notes', 'a - b') or g.click('#fc-make') or True) and g.inner_text('#fc-text') == 'a',
         'cv': lambda g: (g.fill('#cv-name', 'Offline Ana') or True) and g.inner_text('#cv h3') == 'Offline Ana',
@@ -821,7 +1026,9 @@ def run_vp(p, vp_name, vp):
     # visit each page online once more (so the offline copy exists), let the offline worker take over, then cut the network
     for key, path in PAGES:
         if ONLY and key not in ONLY: continue
-        pg = ctx.new_page(); pg.goto(BASE + path); pg.evaluate('navigator.serviceWorker.ready.then(() => 1)'); pg.reload(); pg.wait_for_selector('#site-header a'); pg.close()
+        pg = ctx.new_page(); pg.goto(BASE + path); pg.evaluate('navigator.serviceWorker.ready.then(() => 1)'); pg.reload(); pg.wait_for_selector('#site-header a')
+        if key == 'ocr': ocr_smoke(pg)  # the OCR program and English data are saved for offline the first time they are used
+        pg.close()
     ctx.set_offline(True)
     for key, path in PAGES:
         if ONLY and key not in ONLY: continue
