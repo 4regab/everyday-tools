@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freelancer kit: invoice maker with print to PDF and hourly rate calculator</title>
+  <meta name="description" content="Make a clean invoice with items, tax and discount and save it as PDF from your browser. Work out the hourly rate you need to reach your income goal. Free, no sign-up.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+  <style>
+    @page { margin: 14mm; }
+    @media print {
+      body > *:not(main) { display: none !important; }
+      main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+      main > *:not(#invoice-wrap) { display: none !important; }
+      #invoice-wrap { margin: 0 !important; padding: 0 !important; }
+      #invoice { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+      html, body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Freelancer kit</h1>
+    <p class="mt-2 text-stone-700">Make an invoice and print it to PDF, and work out the hourly rate you need. This is a planning tool, not tax, legal or accounting advice.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <div class="mt-6 flex flex-wrap gap-1" role="tablist" aria-label="Freelancer tools" id="tablist">
+      <button class="tab" role="tab" id="t-invoice" aria-controls="p-invoice" aria-selected="true">Invoice</button>
+      <button class="tab" role="tab" id="t-rate" aria-controls="p-rate" aria-selected="false" tabindex="-1">Hourly rate</button>
+    </div>
+
+    <section class="card rounded-tl-none" id="p-invoice" role="tabpanel" aria-labelledby="t-invoice">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="i-from-name">Your name or business</label><input class="field" id="i-from-name" type="text" maxlength="80" autocomplete="off"></div>
+        <div><label class="label" for="i-from-contact">Your email, phone or tax number</label><input class="field" id="i-from-contact" type="text" maxlength="120" autocomplete="off"></div>
+        <div class="sm:col-span-2"><label class="label" for="i-from-addr">Your address</label><textarea class="field" id="i-from-addr" rows="2" maxlength="300"></textarea></div>
+        <div><label class="label" for="i-to-name">Client name</label><input class="field" id="i-to-name" type="text" maxlength="80" autocomplete="off"></div>
+        <div><label class="label" for="i-to-addr">Client address</label><textarea class="field" id="i-to-addr" rows="2" maxlength="300"></textarea></div>
+        <div><label class="label" for="i-num">Invoice number</label><input class="field" id="i-num" type="text" maxlength="30" value="INV-001" autocomplete="off"></div>
+        <div><label class="label" for="i-cur">Currency symbol (you type it)</label><input class="field" id="i-cur" type="text" maxlength="5" value="$" autocomplete="off"></div>
+        <div><label class="label" for="i-date">Invoice date</label><input class="field" id="i-date" type="date"></div>
+        <div><label class="label" for="i-due">Due date</label><input class="field" id="i-due" type="date"></div>
+      </div>
+
+      <h2 class="mt-6 text-lg font-bold">Items</h2>
+      <div class="mt-2 space-y-2" id="items"></div>
+      <div class="mt-3"><button type="button" class="btn-2" id="item-add">Add an item</button></div>
+
+      <div class="mt-4 grid gap-4 sm:grid-cols-3">
+        <div><label class="label" for="i-tax">Tax (%)</label><input class="field" id="i-tax" type="text" inputmode="decimal" value="0" autocomplete="off"></div>
+        <div><label class="label" for="i-dtype">Discount type</label>
+          <select class="field" id="i-dtype"><option value="pct">Percent (%)</option><option value="amt">Amount</option></select></div>
+        <div><label class="label" for="i-dval">Discount</label><input class="field" id="i-dval" type="text" inputmode="decimal" value="0" autocomplete="off"></div>
+        <div class="sm:col-span-3"><label class="label" for="i-notes">Notes and payment details</label><textarea class="field" id="i-notes" rows="3" maxlength="600"></textarea></div>
+      </div>
+      <p class="mt-3 text-sm text-red-800" id="i-problem" role="alert" hidden></p>
+
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="button" class="btn" id="i-print">Print or save as PDF</button>
+        <button type="button" class="btn-2" id="i-save">Save on this device</button>
+        <button type="button" class="btn-2" id="i-delete">Delete my saved data</button>
+      </div>
+      <p class="hint mt-3" id="i-store" role="status">Saving is optional. It keeps this invoice in this browser only, so you can come back to it. Nothing is uploaded.</p>
+      <p class="hint mt-1">In the print window, turn off Headers and footers, and pick Save as PDF as the printer to get a PDF.</p>
+    </section>
+
+    <section class="card rounded-tl-none" id="p-rate" role="tabpanel" aria-labelledby="t-rate" hidden>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="r-cur">Currency symbol (you type it)</label><input class="field" id="r-cur" type="text" maxlength="5" value="$" autocomplete="off"></div>
+        <div><label class="label" for="r-target">Money you want to take home per year</label><input class="field" id="r-target" type="text" inputmode="decimal" value="50000" autocomplete="off"></div>
+        <div><label class="label" for="r-costs">Business costs per year (software, equipment, rent)</label><input class="field" id="r-costs" type="text" inputmode="decimal" value="5000" autocomplete="off"></div>
+        <div><label class="label" for="r-tax">Tax on your profit (%)</label><input class="field" id="r-tax" type="text" inputmode="decimal" value="20" autocomplete="off"></div>
+        <div><label class="label" for="r-hours">Billable hours per week</label><input class="field" id="r-hours" type="text" inputmode="decimal" value="25" autocomplete="off"></div>
+        <div><label class="label" for="r-off">Weeks off per year (holidays, sick days)</label><input class="field" id="r-off" type="text" inputmode="decimal" value="4" autocomplete="off"></div>
+      </div>
+      <p class="result mt-4" id="r-result" role="status"></p>
+      <p class="hint mt-2" id="r-detail"></p>
+      <p class="hint mt-4">Billable hours are hours you can charge for. Time spent finding clients, writing quotes and doing admin does not count, so 20 to 30 billable hours a week is common for a full-time freelancer. Tax rules differ by country and person. This is a planning estimate, not tax, legal or accounting advice. Ask a qualified person.</p>
+    </section>
+
+    <section class="mt-6" id="invoice-wrap" aria-labelledby="prev-h">
+      <h2 id="prev-h" class="text-lg font-bold print:hidden">Invoice preview</h2>
+      <article id="invoice" class="mt-2 rounded-xl border border-stone-400 bg-white p-4 text-sm text-stone-900 shadow-sm sm:p-8" aria-label="Invoice"></article>
+    </section>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 text-stone-700">Fill in the form and the invoice below it updates as you type. Each line is quantity times price. The discount is taken off first, and tax is worked out on the amount left. Money is counted in cents so totals never drift by a fraction. Print uses your browser's own print window, which can save a PDF, so text stays selectable. The hourly rate adds your costs to the pre-tax pay you need, then divides by the hours you can really bill. Nothing you type is sent anywhere. If you press Save, a copy is kept in this browser until you press Delete my saved data. This is not tax, legal or accounting advice.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>

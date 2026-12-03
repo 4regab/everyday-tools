@@ -37,7 +37,8 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('qr', 'tools/qr-code-maker/index.html'), ('dates', 'tools/date-calculators/index.html'),
          ('designer', 'tools/designer-helpers/index.html'), ('cheats', 'tools/cheat-sheets/index.html'),
          ('photo', 'tools/photo-size-fixer/index.html'), ('print', 'tools/printables/index.html'),
-         ('gpa', 'tools/gpa-calculator/index.html')]
+         ('gpa', 'tools/gpa-calculator/index.html'),
+         ('free', 'tools/freelancer-kit/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
 
 CONTRAST_JS = """() => {
@@ -522,6 +523,58 @@ def run_vp(p, vp_name, vp):
         pg.fill('#f-t', '85'); pg.fill('#f-w', '0'); check(f'{vp_name} gpa: weight 0 gives a message', 'above 0' in T('#f-result')); pg.fill('#f-w', '30')
         shot(pg, 'gpa', 'final'); audit(pg, 'gpa-final'); pg.close()
 
+    # ---------- freelancer kit ----------
+    if sel_ok('free'):
+        pg = open_page('free', 'tools/freelancer-kit/index.html')
+        pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector('#invoice h3')
+        T = lambda i: pg.inner_text(i)
+        pg.fill('#i-from-name', 'Ana Reyes Design'); pg.fill('#i-from-addr', '1 Main St\nManila'); pg.fill('#i-from-contact', 'ana@example.com')
+        pg.fill('#i-to-name', '<img src=x onerror="window.__xss=1">Client & Co'); pg.fill('#i-to-addr', 'Line 1\nLine 2')
+        pg.fill('#i-num', 'INV-2026-007'); pg.fill('#i-cur', '₱'); pg.fill('#i-date', '2026-12-03'); pg.fill('#i-due', '2026-12-31')
+        pg.fill('#it-desc-0', 'Design work'); pg.fill('#it-qty-0', '10'); pg.fill('#it-price-0', '75.50')
+        pg.click('#item-add'); pg.fill('#it-desc-1', 'Hosting'); pg.fill('#it-qty-1', '1'); pg.fill('#it-price-1', '120')
+        pg.fill('#i-tax', '8'); pg.select_option('#i-dtype', 'pct'); pg.fill('#i-dval', '10'); pg.fill('#i-notes', 'Pay by bank transfer.\nThank you!')
+        inv = T('#invoice')
+        check(f'{vp_name} free: invoice total with 10% discount and 8% tax = ₱850.50 (875.00 - 87.50 + 63.00)', '₱850.50' in inv and '₱875.00' in inv and '-₱87.50' in inv and '₱63.00' in inv and 'Tax (8%)' in inv, inv)
+        check(f'{vp_name} free: line amounts 755.00 and 120.00 shown', '₱755.00' in inv and '₱120.00' in inv and '₱75.50' in inv)
+        check(f'{vp_name} free: number, dates, notes and addresses are on the invoice', 'INV-2026-007' in inv and 'December 3, 2026' in inv and 'Due: December 31, 2026' in inv and 'Pay by bank transfer.' in inv and 'Ana Reyes Design' in inv and 'Manila' in inv, inv)
+        check(f'{vp_name} free: HTML typed in the client name is shown as text and not run', pg.locator('#invoice img').count() == 0 and '<img src=x' in inv and pg.evaluate('window.__xss') is None)
+        pg.select_option('#i-dtype', 'amt'); pg.fill('#i-dval', '100'); check(f'{vp_name} free: fixed discount 100 -> total ₱(875-100)+8% = ₱837.00', '₱837.00' in T('#invoice'), T('#invoice'))
+        pg.fill('#i-dval', '5000'); check(f'{vp_name} free: a discount bigger than the subtotal stops at the subtotal (total ₱0.00)', '₱0.00' in T('#invoice'))
+        pg.select_option('#i-dtype', 'pct'); pg.fill('#i-dval', '10')
+        pg.fill('#it-qty-0', '3'); pg.fill('#it-price-0', '19.99'); pg.fill('#it-qty-1', '0'); pg.fill('#i-dval', '0'); pg.fill('#i-tax', '7.5')
+        check(f'{vp_name} free: 3 x 19.99 = 59.97 and 7.5% tax = 4.50 (cent rounding), total ₱64.47', '₱59.97' in T('#invoice') and '₱4.50' in T('#invoice') and '₱64.47' in T('#invoice'), T('#invoice'))
+        pg.fill('#it-qty-0', '1000'); pg.fill('#it-price-0', '1234.5'); pg.fill('#it-qty-1', '1'); pg.fill('#i-tax', '0'); check(f'{vp_name} free: big numbers get thousands separators (₱1,234,500.00 + 120)', '₱1,234,500.00' in T('#invoice') and '₱1,234,620.00' in T('#invoice'), T('#invoice'))
+        pg.fill('#it-qty-0', 'abc'); check(f'{vp_name} free: a bad quantity shows a message', 'Quantity in item 1' in T('#i-problem') and pg.is_visible('#i-problem'), T('#i-problem'))
+        pg.fill('#it-qty-0', '3'); pg.fill('#it-price-0', '19.99'); pg.fill('#i-tax', '8'); pg.fill('#i-dval', '10'); pg.fill('#it-qty-0', '10'); pg.fill('#it-price-0', '75.50'); pg.fill('#it-qty-1', '1')
+        check(f'{vp_name} free: back to the first numbers gives ₱850.50 again', '₱850.50' in T('#invoice'))
+        shot(pg, 'free', 'invoice'); audit(pg, 'free')
+        # print view and real PDF
+        pg.emulate_media(media='print')
+        hid = pg.evaluate("[getComputedStyle(document.getElementById('p-invoice')).display, getComputedStyle(document.getElementById('site-header')).display, getComputedStyle(document.getElementById('invoice-wrap')).display]")
+        pg.emulate_media(media='null')
+        check(f'{vp_name} free: in print view only the invoice shows', hid == ['none', 'none', 'block'], hid)
+        f = f'{OUT}/downloads/{vp_name}-invoice.pdf'; pg.pdf(path=f, format='A4', prefer_css_page_size=True)
+        raw = open(f, 'rb').read(); r = subprocess.run(['node', '-e', "const {PDFDocument}=require(process.argv[1]);PDFDocument.load(require('fs').readFileSync(process.argv[2])).then(d=>console.log(d.getPageCount()))", ROOT + '/vendor/pdf-lib/pdf-lib.min.js', f], capture_output=True, text=True)
+        check(f'{vp_name} free: invoice prints to 1 page, as real text (no picture of the page)', r.stdout.strip() == '1' and b'/ToUnicode' in raw and b'/Subtype /Image' not in raw and b'/Subtype/Image' not in raw, (r.stdout, len(raw)))
+        # save, reload, delete
+        pg.click('#i-save'); check(f'{vp_name} free: Save puts the invoice in this browser', pg.evaluate("localStorage.getItem('everyday-tools:invoice')") is not None and 'Saved in this browser' in T('#i-store'), T('#i-store'))
+        pg.reload(); pg.wait_for_selector('#invoice h3')
+        check(f'{vp_name} free: reopening the page restores the saved invoice (₱850.50, two items) and says so', '₱850.50' in T('#invoice') and pg.input_value('#i-from-name') == 'Ana Reyes Design' and pg.locator('#items > div').count() == 2 and 'Loaded your saved invoice' in T('#i-store'), T('#i-store'))
+        pg.click('#i-delete'); check(f'{vp_name} free: Delete my saved data removes it', pg.evaluate("localStorage.getItem('everyday-tools:invoice')") is None and 'Deleted' in T('#i-store'), T('#i-store'))
+        pg.reload(); pg.wait_for_selector('#invoice h3'); check(f'{vp_name} free: after delete a reload starts empty', pg.input_value('#i-from-name') == '' and pg.locator('#items > div').count() == 1)
+        check(f'{vp_name} free: nothing is saved unless Save is pressed', pg.evaluate("localStorage.length") == 0)
+        # hourly rate
+        pg.click('#t-rate'); check(f'{vp_name} free: invoice preview hides on the rate tab', pg.is_hidden('#invoice-wrap'))
+        check(f'{vp_name} free: rate for 50,000 take-home, 5,000 costs, 20% tax, 25 h/week, 4 weeks off = $56.25/hour', T('#r-result') == 'Charge at least $56.25 per hour', T('#r-result'))
+        check(f'{vp_name} free: rate detail shows ₁$67,500.00 needed and 1,200 hours'.replace('₁', ''), '$67,500.00' in T('#r-detail') and '1,200 hours' in T('#r-detail'), T('#r-detail'))
+        pg.fill('#r-hours', '40'); pg.fill('#r-off', '0'); pg.fill('#r-tax', '0'); pg.fill('#r-costs', '0'); pg.fill('#r-target', '52000'); pg.fill('#r-cur', 'EUR '); check(f'{vp_name} free: 52,000 over 40 h x 52 weeks = EUR 25.00 per hour', T('#r-result') == 'Charge at least EUR 25.00 per hour', T('#r-result'))
+        pg.fill('#r-tax', '100'); check(f'{vp_name} free: tax of 100% gives a message', 'less than 100' in T('#r-result'))
+        pg.fill('#r-tax', '20'); pg.fill('#r-off', '52'); check(f'{vp_name} free: 52 weeks off gives a message', 'Weeks off' in T('#r-result'))
+        pg.fill('#r-off', '4'); pg.fill('#r-cur', '$')
+        check(f'{vp_name} free: no-advice note is on both tabs', 'not tax, legal or accounting advice' in T('#p-rate') and 'not tax, legal or accounting advice' in T('main > p'))
+        shot(pg, 'free', 'rate'); audit(pg, 'free-rate'); pg.close()
+
     # STEP2-SECTIONS-HERE
 
     # ---------- network and errors ----------
@@ -539,6 +592,7 @@ def run_vp(p, vp_name, vp):
         'designer': lambda g: (g.fill('#fg-hex', '#000') or g.fill('#bg-hex', '#fff') or True) and '21:1' in g.inner_text('#ratio'),
         'cheats': lambda g: (g.click('#t-regex') or True) and g.inner_text('#rx-status') == '2 matches',
         'photo': lambda g: photo_smoke(g),
+        'free': lambda g: (g.fill('#it-desc-0', 'x') or g.fill('#it-price-0', '10') or True) and '$10.00' in g.inner_text('#invoice'),
         'gpa': lambda g: (g.click('#t-final') or True) and g.inner_text('#f-result') == 'You need 92.0% on the final exam',
         'print': lambda g: g.select_option('#type', 'dots') and g.locator('#sheet circle').count() == 2184,
     }
