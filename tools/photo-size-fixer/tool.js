@@ -39,6 +39,8 @@
   $('img-file').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     $('img-go').disabled = true; $('img-dl').disabled = true; $('img-out').hidden = true; outBlob = null;
+    for (const id of ['img-s0', 'img-s1', 'img-d0', 'img-d1', 'img-q']) $(id).textContent = '';
+    $('img-preview').removeAttribute('src');
     if (src) URL.revokeObjectURL(src.url);
     src = null;
     if (!f) return msg('Choose a photo to start.');
@@ -103,8 +105,8 @@
 
   $('img-go').addEventListener('click', async () => {
     if (!src) return;
-    const kb = Number($('img-kb').value.replace(',', '.'));
-    if (!(kb >= 5 && kb <= 20000)) return msg('Type a target between 5 and 20000 KB.', true);
+    const kb = window.ET.num($('img-kb').value);
+    if (!(kb >= 5 && kb <= 20000)) return msg(window.ET.numError($('img-kb').value) || 'Type a target between 5 and 20000 KB.', true);
     const type = $('img-fmt').value, limit = Math.floor(kb * 1024);
     $('img-go').disabled = true; $('img-dl').disabled = true; $('img-out').hidden = true;
     msg('Working. This can take a few seconds for large photos.');

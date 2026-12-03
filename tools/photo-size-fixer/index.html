@@ -34,7 +34,8 @@
             <option value="image/jpeg">JPEG (best for photos)</option>
             <option value="image/webp">WebP</option>
             <option value="image/png">PNG (only the picture size can change)</option>
-          </select></div>
+          </select>
+          <p class="hint mt-1" id="img-alpha-note">JPEG and WebP files here have no see-through parts, so a see-through PNG gets a white background. Choose PNG to keep the see-through parts.</p></div>
       </div>
       <div class="mt-4 flex flex-wrap gap-2">
         <button type="button" class="btn" id="img-go" disabled>Shrink photo</button>
@@ -83,7 +84,7 @@
             <input id="crop-zoom" type="range" min="0" max="1000" value="0" class="h-11 min-w-0 flex-1 accent-teal-700">
             <button type="button" class="btn-2 w-11 shrink-0 px-0" id="crop-in" aria-label="Zoom in">+</button>
           </div></div>
-        <div class="mt-3 flex items-center gap-2"><input id="crop-guide" type="checkbox" class="h-6 w-6" checked><label for="crop-guide">Show a head size guide (not saved in the photo)</label></div>
+        <label class="mt-3 flex min-h-11 items-center gap-2"><input id="crop-guide" type="checkbox" class="h-6 w-6 shrink-0" checked>Show a head size guide (not saved in the photo)</label>
         <p class="mt-2 text-sm text-amber-900" id="crop-warn" hidden></p>
         <div class="mt-4 flex flex-wrap gap-2">
           <button type="button" class="btn" id="crop-dl">Download photo (JPEG)</button>
@@ -137,6 +138,7 @@
   </main>
   <footer id="site-footer"></footer>
   <script src="../../assets/site.js" defer></script>
+  <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
   <script src="crop.js" defer></script>
   <script src="pdf.js" defer></script>

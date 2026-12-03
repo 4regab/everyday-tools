@@ -13,6 +13,7 @@
 
   async function load(file) {
     $('go').disabled = true; canvas = null; $('preview').hidden = true;
+    $('out').value = ''; $('copy').disabled = $('dl').disabled = true; // the old text belongs to the old picture
     if (!file) return msg('Choose a picture to start.');
     if (/heic|heif/i.test(file.type + file.name)) return msg('HEIC photos cannot be opened by browsers. Export or share the photo as JPEG first.', true);
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) return msg('This file type is not supported. Use a JPEG, PNG or WebP picture.', true);

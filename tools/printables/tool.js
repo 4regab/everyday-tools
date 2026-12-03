@@ -187,9 +187,9 @@
       const id = 'o-' + f.k;
       let input;
       if (f.t === 'checkbox') {
-        input = el('input', { id, type: 'checkbox', class: 'h-6 w-6' });
+        input = el('input', { id, type: 'checkbox', class: 'h-6 w-6 shrink-0' });
         input.checked = f.v;
-        box.append(el('div', { class: 'flex items-center gap-2 sm:col-span-2' }, input, el('label', { for: id, text: f.label })));
+        box.append(el('label', { class: 'flex min-h-11 items-center gap-2 sm:col-span-2' }, input, f.label));
         continue;
       }
       if (f.t === 'select') {
@@ -217,7 +217,7 @@
       const inp = $('o-' + f.k);
       if (f.t === 'checkbox') o[f.k] = inp.checked;
       else if (f.min != null) {
-        let n = Number(String(inp.value).replace(',', '.'));
+        let n = window.ET.num(inp.value);
         if (!isFinite(n) || inp.value.trim() === '') n = f.v;
         n = Math.min(f.max, Math.max(f.min, n));
         o[f.k] = f.int ? Math.round(n) : n;
@@ -229,7 +229,7 @@
   function render() {
     const t = TYPES[typeSel.value], [pw, ph, pname] = PAPERS[$('paper').value];
     const land = $('orient').value === 'l', W = land ? ph : pw, H = land ? pw : ph;
-    let M = Number(String($('margin').value).replace(',', '.'));
+    let M = window.ET.num($('margin').value);
     if (!isFinite(M) || $('margin').value.trim() === '') M = 10;
     M = Math.min(40, Math.max(0, M));
     const svg = S('svg', { xmlns: NS, viewBox: '0 0 ' + W + ' ' + H, width: W + 'mm', height: H + 'mm', role: 'img', 'aria-label': 'Preview of ' + t.name + ' on ' + pname, preserveAspectRatio: 'xMinYMin meet' });

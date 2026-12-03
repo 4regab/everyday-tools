@@ -40,6 +40,7 @@
             <textarea class="field min-w-0 flex-1 break-all text-sm" id="ph-map" rows="3" readonly></textarea>
             <button type="button" class="btn-2" id="ph-map-copy">Copy link</button>
           </div>
+          <p class="hint mt-2" id="ph-map-note">This page does not open the link. If you open it yourself, your browser sends the photo's location to OpenStreetMap (openstreetmap.org).</p>
         </div>
         <p class="mt-4 rounded-lg border border-amber-700 bg-amber-50 p-3 text-sm text-stone-900" id="ph-warn" hidden></p>
         <div class="mt-4 flex flex-wrap gap-3">
@@ -67,7 +68,7 @@
         <label class="label" for="pw">Password to test</label>
         <input class="field" id="pw" type="password" maxlength="100" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-describedby="pw-hint">
         <p class="hint mt-2" id="pw-hint">Only the first 100 characters are tested.</p>
-        <div class="mt-2 flex items-center gap-2"><input id="pw-show" type="checkbox" class="h-6 w-6"><label for="pw-show" class="text-base">Show the password</label></div>
+        <label class="mt-2 flex min-h-11 items-center gap-2 text-base"><input id="pw-show" type="checkbox" class="h-6 w-6 shrink-0">Show the password</label>
       </div>
       <div id="pw-out" class="mt-4" hidden>
         <p class="result" id="pw-rating" role="status"></p>

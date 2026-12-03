@@ -89,12 +89,16 @@
     note('tr-msg', 'Reading the sound...');
     try { tb = await decode(f); } catch (err) { return note('tr-msg', 'This browser could not read the sound in this file. Try an MP3, WAV, M4A or OGG file.', true); }
     tbName = stem(f); selA = 0; selB = tb.duration;
-    $('tr-start').max = $('tr-end').max = tb.duration.toFixed(2);
-    note('tr-msg', 'Opened: ' + tb.duration.toFixed(2) + ' seconds, ' + (tb.numberOfChannels === 1 ? 'mono' : tb.numberOfChannels + ' channels') + ', ' + tb.sampleRate + ' Hz.');
+    note('tr-msg', 'Opened: ' + tb.duration.toFixed(2) + ' seconds, ' + (tb.numberOfChannels === 1 ? 'mono' : tb.numberOfChannels + ' channels') + '. The browser changes the sound to ' + tb.sampleRate + ' Hz when it opens a file, so the WAV you save is ' + tb.sampleRate + ' Hz, whatever the original was.');
     $('tr-stage').hidden = false; sync();
   });
-  $('tr-start').addEventListener('input', () => { const v = parseFloat($('tr-start').value); if (tb && isFinite(v)) { selA = v; sync(true); } });
-  $('tr-end').addEventListener('input', () => { const v = parseFloat($('tr-end').value); if (tb && isFinite(v)) { selB = v; sync(true); } });
+  for (const [id, set] of [['tr-start', (v) => { selA = v; }], ['tr-end', (v) => { selB = v; }]]) {
+    $(id).addEventListener('input', () => {
+      const v = window.ET.num($(id).value);
+      if (!tb) return;
+      if (isFinite(v)) { set(v); sync(true); } else if (window.ET.numError($(id).value)) $('tr-info').textContent = window.ET.numError($(id).value);
+    });
+  }
   for (const id of ['tr-start', 'tr-end']) $(id).addEventListener('change', () => sync());
 
   let drag = null;
@@ -142,7 +146,7 @@
     ebName = stem(f);
     note('ex-msg', 'Sound found.');
     $('ex-info').hidden = false;
-    $('ex-info').textContent = eb.duration.toFixed(2) + ' seconds, ' + (eb.numberOfChannels === 1 ? 'mono' : eb.numberOfChannels + ' channels') + ', ' + eb.sampleRate + ' Hz. The WAV file will be about ' + mb(eb.length * eb.numberOfChannels * 2) + '.';
+    $('ex-info').textContent = eb.duration.toFixed(2) + ' seconds, ' + (eb.numberOfChannels === 1 ? 'mono' : eb.numberOfChannels + ' channels') + ', ' + eb.sampleRate + ' Hz (the browser changes the rate when it opens a file, and the WAV uses this rate). The WAV file will be about ' + mb(eb.length * eb.numberOfChannels * 2) + '.';
     $('ex-dl').disabled = false;
   });
   $('ex-dl').addEventListener('click', () => { if (eb) download(toWav(eb, 0, eb.duration), ebName + '-audio.wav'); });

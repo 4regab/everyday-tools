@@ -45,7 +45,7 @@
           <button type="button" class="btn-2" id="fc-shuffle">Shuffle</button>
           <button type="button" class="btn" id="fc-known" aria-pressed="false">I know this one</button>
         </div>
-        <div class="mt-3 flex items-center gap-2"><input id="fc-hide" type="checkbox" class="h-6 w-6"><label for="fc-hide">Hide the cards I know</label></div>
+        <label class="mt-3 flex min-h-11 items-center gap-2"><input id="fc-hide" type="checkbox" class="h-6 w-6 shrink-0">Hide the cards I know</label>
         <p class="mt-2 text-base font-semibold" id="fc-progress" role="status"></p>
         <div class="mt-2"><button type="button" class="btn-2" id="fc-reset">Start progress again</button></div>
       </div>
@@ -72,7 +72,7 @@ Chapter 3: Evolution</textarea></div>
       <div class="grid gap-4 sm:grid-cols-3">
         <div><label class="label" for="pm-work">Focus time (minutes)</label><input class="field" id="pm-work" type="text" inputmode="numeric" value="25" autocomplete="off"></div>
         <div><label class="label" for="pm-break">Break time (minutes)</label><input class="field" id="pm-break" type="text" inputmode="numeric" value="5" autocomplete="off"></div>
-        <div class="flex items-center gap-2 sm:pt-7"><input id="pm-beep" type="checkbox" class="h-6 w-6" checked><label for="pm-beep">Play a short beep</label></div>
+        <label class="flex min-h-11 items-center gap-2 sm:pt-7"><input id="pm-beep" type="checkbox" class="h-6 w-6 shrink-0" checked>Play a short beep</label>
       </div>
       <p class="mt-3 text-red-800" id="pm-problem" role="alert" hidden></p>
       <div class="mt-6 text-center">
@@ -95,6 +95,7 @@ Chapter 3: Evolution</textarea></div>
   </main>
   <footer id="site-footer"></footer>
   <script src="../../assets/site.js" defer></script>
+  <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
 </body>
 </html>

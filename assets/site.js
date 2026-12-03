@@ -61,6 +61,22 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
+  // Big pastes into a textarea. The browser's own insert is very slow for long text (about 10 s for 2,000 lines),
+  // so text of 2,000 characters or more is put in directly. Normal typing and short pastes are left alone.
+  ET.fastPaste = function (ta) {
+    ta.addEventListener('beforeinput', (e) => {
+      if (!/^insert(Text|FromPaste|FromDrop)$/.test(e.inputType)) return;
+      const text = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+      if (text.length < 2000) return;
+      e.preventDefault();
+      const a = ta.selectionStart, b = ta.selectionEnd, room = ta.maxLength >= 0 ? ta.maxLength - (ta.value.length - (b - a)) : Infinity;
+      const ins = text.replace(/\r\n?/g, '\n').slice(0, Math.max(0, room));
+      ta.value = ta.value.slice(0, a) + ins + ta.value.slice(b);
+      ta.setSelectionRange(a + ins.length, a + ins.length);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
   // Tabs. listEl holds buttons with role=tab and aria-controls=<panel id>. Left/Right/Home/End keys move.
   // opts.onChange(id) runs after a tab is shown.
   ET.tabs = function (listEl, opts) {

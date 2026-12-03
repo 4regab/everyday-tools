@@ -997,6 +997,287 @@ def run_vp(p, vp_name, vp):
 
 
     # ---------- network and errors ----------
+    # ---------- fix round 1: one test per review finding (set ONLY=fix1 to run just these) ----------
+    if sel_ok('fix1'):
+        import time, wave, struct, tempfile
+        tmp = tempfile.mkdtemp(dir=OUT + '/downloads')
+        zero = tmp + '/zero.jpg'; open(zero, 'wb').close()
+        textfile = tmp + '/note.jpg'; open(textfile, 'w').write('not a picture')
+        zero_wav = tmp + '/zero.wav'; open(zero_wav, 'wb').close()
+        w8 = tmp + '/tone8k.wav'
+        with wave.open(w8, 'wb') as wf:
+            wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(8000)
+            wf.writeframes(b''.join(struct.pack('<h', int(8000 * ((i // 20) % 2 * 2 - 1))) for i in range(8000 * 3)))
+        errs1 = []
+
+        def fresh(path):
+            g = ctx.new_page(); g.on('pageerror', lambda e: errs1.append(path + ': ' + str(e)))
+            g.goto(BASE + path); g.wait_for_selector('#site-header a'); return g
+
+        def T(name, fn):
+            try:
+                r = fn()
+                check(f'{vp_name} fix1 {name}', r is True or (isinstance(r, tuple) and r[0]), r if not r is True else '')
+            except Exception as e:
+                check(f'{vp_name} fix1 {name}', False, str(e)[:200])
+
+        BOX_JS = """() => [...document.querySelectorAll('input[type=checkbox]')].filter(c => { const r = c.getBoundingClientRect(); return r.width > 0 && !c.closest('[hidden]'); }).map(c => {
+          const l = c.closest('label') || document.querySelector('label[for="' + c.id + '"]'); const r = l ? l.getBoundingClientRect() : { height: 0 };
+          return r.height >= 43.5 ? null : (c.id || 'checkbox') + ' ' + Math.round(r.height);
+        }).filter(Boolean)"""
+
+        # 1. numbers: a thousands comma is not a decimal point
+        def free_money():
+            g = fresh('tools/freelancer-kit/index.html')
+            g.fill('#it-desc-0', 'Work'); g.fill('#it-qty-0', '1'); g.fill('#it-price-0', '1,000')
+            a = g.inner_text('#invoice')
+            g.fill('#it-price-0', '1.234,56'); b = g.inner_text('#invoice')
+            g.click('#t-rate'); g.fill('#r-target', '50,000'); g.fill('#r-costs', '5,000')
+            c = g.inner_text('#r-result'); g.fill('#r-target', '50000'); g.fill('#r-costs', '5000'); d = g.inner_text('#r-result')
+            g.click('#t-invoice'); g.fill('#it-price-0', 'abc'); e = g.inner_text('#i-problem')
+            g.close()
+            return ('$1,000.00' in a and '$1,234.56' in b and c == d and '$0.0' not in c and 'Letters' in e, (a[-60:], b[-60:], c, d, e))
+        T('numbers: freelancer invoice and rate read 1,000 and 50,000 right; letters get a message', free_money)
+
+        def cook():
+            g = fresh('tools/cooking-converter/index.html')
+            g.select_option('#ingredient', label='All-purpose flour'); g.select_option('#from', 'cup'); g.select_option('#to', 'g')
+            out = []
+            for v in ['1,000', '1000', '2,5', '2.5', '1.000,5', '1000.5']:
+                g.fill('#amount', v); out.append(g.inner_text('#units-result'))
+            g.fill('#amount', '12abc'); bad = g.inner_text('#units-result'); g.close()
+            return (out[0] == out[1] and out[2] == out[3] and out[4] == out[5] and out[0].startswith('1000 ') and 'Letters' in bad, out + [bad])
+        T('numbers: cooking converter reads 1,000 / 2,5 / 1.000,5 right', cook)
+
+        def gpa_credits():
+            g = fresh('tools/gpa-calculator/index.html')
+            g.fill('#us-cred-0', '1,000'); g.fill('#us-cred-1', '1,000'); a = g.inner_text('#us-result')
+            g.fill('#us-cred-0', '1000'); g.fill('#us-cred-1', '1000'); b = g.inner_text('#us-result'); g.close()
+            return (a == b and '2000 credits' in a, (a, b))
+        T('numbers: GPA credits box reads 1,000', gpa_credits)
+
+        def bill_amt():
+            g = fresh('tools/bill-splitter/index.html')
+            for n in ['A', 'B']: g.fill('#sp-name', n); g.click('#sp-addp')
+            g.fill('#e-amt', '1,000'); g.click('#e-add'); a = g.inner_text('#sp-exps'); pay = g.inner_text('#sp-pay'); g.close()
+            return ('$1,000.00' in a and '$500.00' in pay, (a, pay))
+        T('numbers: bill splitter amount 1,000 is $1,000.00', bill_amt)
+
+        def exam_hours():
+            g = fresh('tools/study-kit/index.html'); g.click('#t-plan')
+            import datetime as _d
+            s = _d.date.today(); e = s + _d.timedelta(days=6)
+            g.fill('#ex-start', s.isoformat()); g.fill('#ex-date', e.isoformat()); g.fill('#ex-hours', '1,5'); g.click('#ex-make'); a = g.inner_text('#ex-summary')
+            g.fill('#ex-hours', '1.5'); g.click('#ex-make'); b = g.inner_text('#ex-summary'); g.close()
+            return (a == b and a != '', (a, b))
+        T('numbers: exam planner hours 1,5 means 1.5', exam_hours)
+
+        def date_n():
+            g = fresh('tools/date-calculators/index.html#add'); g.wait_for_selector('#a-n')
+            g.fill('#a-start', '2026-01-01'); g.select_option('#a-unit', 'd'); g.fill('#a-n', '1,000'); a = g.inner_text('#a-result'); g.fill('#a-n', '1000'); b = g.inner_text('#a-result')
+            g.click('#t-business'); g.fill('#hh-start', '2026-01-01'); g.fill('#hh-n', '1,000'); c = g.inner_text('#hh-result'); g.fill('#hh-n', '1000'); d = g.inner_text('#hh-result'); g.close()
+            return (a == b and c == d and '2028' in a, (a, b, c, d))
+        T('numbers: date tools read 1,000 days and 1,000 business days', date_n)
+
+        def print_size():
+            g = fresh('tools/printables/index.html')
+            g.fill('#o-size', '1,000'); a = g.locator('#sheet line').count(); g.fill('#o-size', '50'); b = g.locator('#sheet line').count(); g.close()
+            return (a == b and a > 0, (a, b))
+        T('numbers: printables size 1,000 is treated as 1000 (limit 50)', print_size)
+
+        def photo_kb():
+            g = fresh('tools/photo-size-fixer/index.html')
+            g.set_input_files('#img-file', FX + '/portrait.jpg'); g.wait_for_function("!document.getElementById('img-go').disabled")
+            g.fill('#img-kb', '1,000'); g.click('#img-go'); g.wait_for_function("!document.getElementById('img-dl').disabled", timeout=30000)
+            m = g.inner_text('#img-msg'); g.close()
+            return ('target of 1000 KB' in m, m)
+        T('numbers: photo size target 1,000 KB', photo_kb)
+
+        def audio_decimal():
+            g = fresh('tools/audio-tools/index.html')
+            g.set_input_files('#tr-file', FX3 + '/tone-6s.wav'); g.wait_for_selector('#tr-stage:not([hidden])')
+            g.focus('#tr-start'); g.fill('#tr-start', ''); g.keyboard.type('1,5'); g.fill('#tr-end', '4.5'); t = g.inner_text('#tr-info'); g.close()
+            return ('Selected 3.00 s' in t, t)
+        T('numbers: audio trim start 1,5 means 1.5 seconds', audio_decimal)
+
+        # 2. big input does not freeze
+        def study_big():
+            g = fresh('tools/study-kit/index.html')
+            notes = '\n'.join('Question %d - Answer %d' % (i, i) for i in range(2000))[:60000]
+            t0 = time.time(); g.fill('#fc-notes', notes); t1 = time.time() - t0
+            t0 = time.time(); g.click('#fc-make'); t2 = time.time() - t0
+            m = g.inner_text('#fc-msg'); n = g.evaluate("document.getElementById('fc-notes').value.length"); g.close()
+            return (t1 < 1.0 and t2 < 1.0 and 'Only the first 500' in m and n > 50000, (round(t1, 2), round(t2, 2), m, n))
+        T('freeze: pasting 2,000 flashcard lines takes under 1 s and shows the limit message', study_big)
+
+        def hol_big():
+            g = fresh('tools/date-calculators/index.html#business'); g.wait_for_selector('#h-list')
+            g.fill('#h-start', '2026-01-01'); g.fill('#h-end', '2026-12-31')
+            txt = '\n'.join('2026-01-%02d' % (1 + k % 28) for k in range(20000))
+            t0 = time.time(); g.fill('#h-list', txt); t1 = time.time() - t0
+            note = g.inner_text('#h-note'); res = g.inner_text('#h-result'); g.close()
+            return (t1 < 1.0 and 'first 500' in note and 'business day' in res, (round(t1, 2), note, res))
+        T('freeze: a 20,000-line holiday list takes under 1 s and shows the limit message', hol_big)
+
+        def small_paste_ok():
+            g = fresh('tools/study-kit/index.html'); g.fill('#fc-notes', 'a - b\nc - d'); g.click('#fc-make'); m = g.inner_text('#fc-msg'); g.close()
+            return ('2 cards made' in m, m)
+        T('freeze: a short paste still works as before', small_paste_ok)
+
+        def real_paste():
+            g = fresh('tools/study-kit/index.html'); g.focus('#fc-notes')
+            notes = '\n'.join('Q%d - A%d' % (i, i) for i in range(1500))
+            g.evaluate("t => navigator.clipboard.writeText(t)", notes)
+            t0 = time.time(); g.keyboard.press('Control+V'); g.wait_for_function("document.getElementById('fc-notes').value.length > 10000", timeout=15000); t1 = time.time() - t0
+            g.close(); return (t1 < 1.0, round(t1, 2))
+        T('freeze: a real Ctrl+V paste of 1,500 lines takes under 1 s', real_paste)
+
+        # 3. countdown bad link
+        def countdown_bad():
+            g = ctx.new_page(); er = []; g.on('pageerror', lambda e: er.append(str(e)))
+            g.goto(BASE + 'tools/date-calculators/index.html#countdown&n=%E0%A4%A&d=2037-01-01T10:00&z=0'); g.wait_for_selector('#site-header a'); g.wait_for_timeout(1200)
+            st = g.inner_text('#c-status'); g.fill('#c-name', 'Trip'); title = g.inner_text('#c-title'); g.close()
+            return (not er and st.strip() != '' and 'could not be read' in st and title == 'Trip', (er, st, title))
+        T('countdown: a bad share link shows a plain message, no script error, page keeps working', countdown_bad)
+
+        # 4. bill splitter bad link
+        def bill_bad():
+            g = ctx.new_page(); g.goto(BASE + 'tools/bill-splitter/index.html#s=!!!'); g.wait_for_selector('#site-header a'); g.wait_for_timeout(300)
+            vis = g.locator('#sp-bad').is_visible(); txt = g.inner_text('#sp-bad') if vis else ''
+            btn = g.get_by_role('button', name='Start new').count() >= 1
+            g.click('#sp-bad-new') if vis else None
+            gone = not g.locator('#sp-bad').is_visible(); g.close()
+            return (vis and 'This link could not be read' in txt and btn and gone, txt)
+        T('bill splitter: a broken link says "This link could not be read" and offers Start new', bill_bad)
+
+        # 5. old result goes when a new file fails
+        def beaut():
+            g = fresh('tools/screenshot-beautifier/index.html')
+            g.set_input_files('#file', FX3 + '/shot-400x300.png'); g.wait_for_function("!document.getElementById('dl').disabled")
+            g.set_input_files('#file', zero); g.wait_for_timeout(400)
+            dis = g.is_disabled('#dl'); size = g.inner_text('#size'); msg = g.inner_text('#msg'); g.close()
+            return (dis and size == '', (dis, size, msg))
+        T('beautifier: after a bad file the old result is gone and Download is off', beaut)
+
+        def photo_stale():
+            g = fresh('tools/photo-size-fixer/index.html')
+            g.set_input_files('#img-file', FX + '/portrait.jpg'); g.wait_for_function("!document.getElementById('img-go').disabled")
+            g.fill('#img-kb', '30'); g.click('#img-go'); g.wait_for_function("!document.getElementById('img-dl').disabled", timeout=30000)
+            g.set_input_files('#img-file', textfile); g.wait_for_timeout(400)
+            r = (g.is_hidden('#img-out'), g.is_disabled('#img-dl'), g.inner_text('#img-s1'), g.evaluate("document.getElementById('img-preview').getAttribute('src')")); g.close()
+            return (r[0] and r[1] and r[2] == '' and not r[3], r)
+        T('size fixer: after a bad file the before/after table is empty and Download is off', photo_stale)
+
+        def ocr_stale():
+            g = fresh('tools/photo-to-text/index.html'); ocr_smoke(g)
+            g.set_input_files('#file', zero); g.wait_for_timeout(400)
+            r = (g.input_value('#out'), g.is_disabled('#copy'), g.is_disabled('#dl'), g.is_disabled('#go')); g.close()
+            return (r == ('', True, True, True), r)
+        T('photo to text: after a bad file the old text is cleared and buttons are off', ocr_stale)
+
+        def audio_stale():
+            g = fresh('tools/audio-tools/index.html')
+            g.set_input_files('#tr-file', FX3 + '/tone-6s.wav'); g.wait_for_selector('#tr-stage:not([hidden])')
+            g.set_input_files('#tr-file', zero_wav); g.wait_for_timeout(500); a = g.is_hidden('#tr-stage')
+            g.close(); return (a, a)
+        T('audio trim: after a bad file the old sound is gone', audio_stale)
+
+        def pdf_stale():
+            g = fresh('tools/photo-size-fixer/index.html'); g.click('#t-pdf')
+            g.set_input_files('#pdf-file', FX + '/test.pdf'); g.wait_for_function("!document.getElementById('pdf-go').disabled", timeout=30000)
+            g.set_input_files('#pdf-file', FX + '/notpdf.pdf'); g.wait_for_timeout(1500)
+            r = (g.is_disabled('#pdf-go'), g.is_disabled('#pdf-dl')); g.close(); return (r == (True, True), r)
+        T('pdf shrink: after a bad PDF the buttons are off', pdf_stale)
+
+        def priv_stale():
+            g = fresh('tools/privacy-checker/index.html')
+            g.set_input_files('#ph-file', FX3 + '/gps.jpg'); g.wait_for_selector('#ph-before:not([hidden])')
+            g.set_input_files('#ph-file', zero); g.wait_for_timeout(500)
+            r = (g.is_hidden('#ph-before'), g.is_hidden('#ph-after')); g.close(); return (r == (True, True), r)
+        T('privacy checker: after a bad file the old list is hidden', priv_stale)
+
+        # 6. Germany word follows the cut number
+        def germany():
+            g = fresh('tools/gpa-calculator/index.html#de'); g.click('#t-de')
+            for i, (gr, e) in enumerate([('1.3', '5'), ('1.7', '5'), ('1.7', '5')]):
+                g.select_option(f'#de-grade-{i}', gr); g.fill(f'#de-ects-{i}', e)
+            a = g.inner_text('#de-result')
+            for i, gr in enumerate(['2.3', '2.7', '2.7']): g.select_option(f'#de-grade-{i}', gr)
+            b = g.inner_text('#de-result'); g.close()
+            return ('1.57' in a and 'sehr gut' in a and '2.57' in b and 'gut (good)' in b and 'befriedigend' not in b, (a, b))
+        T('germany: average 1.57 (cut to 1.5) is sehr gut, and 2.57 (cut to 2.5) is gut', germany)
+
+        # 7. UK class near a boundary
+        def uk():
+            g = fresh('tools/gpa-calculator/index.html'); g.click('#t-uk')
+            for i, m in enumerate(['59.9', '60', '60']): g.fill(f'#uk-mark-{i}', m)
+            a = g.inner_text('#uk-result')
+            for i, m in enumerate(['70', '70', '70']): g.fill(f'#uk-mark-{i}', m)
+            b = g.inner_text('#uk-result'); g.close()
+            return ('59.97' in a and '2:2' in a and '60.0%' not in a and '70.0%' in b, (a, b))
+        T('UK class: 59.97 average shows the unrounded number next to 2:2, not 60.0%', uk)
+
+        # 8. age on a leap day
+        def age():
+            g = fresh('tools/date-calculators/index.html#age'); g.wait_for_selector('#g-birth')
+            res = {}
+            for birth, asof in [('2000-02-29', '2025-03-01'), ('2000-02-29', '2025-02-28'), ('2000-02-29', '2024-02-29'), ('2000-02-29', '2024-03-01'), ('2000-02-29', '2026-03-01')]:
+                g.fill('#g-birth', birth); g.fill('#g-asof', asof); res[asof] = g.inner_text('#g-result')
+            det = g.inner_text('#g-detail'); g.close()
+            return (res['2025-03-01'] == '25 years, 0 months, 0 days' and res['2025-02-28'] == '24 years, 11 months, 30 days' and res['2024-02-29'] == '24 years, 0 months, 0 days'
+                    and res['2024-03-01'] == '24 years, 0 months, 1 day' and res['2026-03-01'] == '26 years, 0 months, 0 days' and '1 March' in det, (res, det))
+        T('age: 29 February birthday shows 0 days on 1 March (non-leap) and on 29 February (leap), and says it counts 1 March', age)
+
+        # 9. smaller points
+        def audio_rate():
+            g = fresh('tools/audio-tools/index.html')
+            g.set_input_files('#tr-file', w8); g.wait_for_selector('#tr-stage:not([hidden])'); m = g.inner_text('#tr-msg')
+            import re as _re
+            hz = int(_re.search(r'(\d+) Hz', m).group(1))
+            with g.expect_download() as d: g.click('#tr-dl')
+            f = f'{OUT}/downloads/rate-check.wav'; d.value.save_as(f)
+            with wave.open(f, 'rb') as wf: real = wf.getframerate()
+            g.close()
+            return (real == hz and 'changes the sound' in m, (m, real))
+        T('audio: the label tells the rate the WAV really has and says the browser changes the rate', audio_rate)
+
+        def alpha_note():
+            g = fresh('tools/photo-size-fixer/index.html'); t = g.inner_text('#img-alpha-note'); g.close()
+            return ('white' in t and 'PNG' in t, t)
+        T('size fixer: the page says see-through PNG parts turn white in JPEG and WebP', alpha_note)
+
+        def boxes():
+            bad = {}
+            g = fresh('tools/date-calculators/index.html'); bad['dates'] = g.evaluate(BOX_JS); g.click('#t-countdown'); bad['dates-countdown'] = g.evaluate(BOX_JS); g.close()
+            g = fresh('tools/study-kit/index.html'); g.fill('#fc-notes', 'a - b'); g.click('#fc-make'); bad['cards'] = g.evaluate(BOX_JS); g.click('#t-timer'); bad['timer'] = g.evaluate(BOX_JS); g.close()
+            g = fresh('tools/printables/index.html'); bad['print'] = g.evaluate(BOX_JS); g.close()
+            g = fresh('tools/privacy-checker/index.html'); bad['privacy'] = g.evaluate(BOX_JS); g.close()
+            g = fresh('tools/qr-code-maker/index.html'); g.click('#t-wifi'); bad['qr'] = g.evaluate(BOX_JS); g.close()
+            g = fresh('tools/photo-size-fixer/index.html'); g.click('#t-crop'); bad['crop'] = g.evaluate(BOX_JS); g.close()
+            g = fresh('tools/bill-splitter/index.html'); g.fill('#sp-name', 'A'); g.click('#sp-addp'); bad['split'] = g.evaluate(BOX_JS); g.close()
+            g = fresh('tools/cheat-sheets/index.html'); g.click('#t-regex'); bad['regex'] = g.evaluate(BOX_JS); g.close()
+            left = {k: v for k, v in bad.items() if v}
+            return (not left, left)
+        T('checkboxes: every checkbox and its label is at least 44 px tall', boxes)
+
+        def licenses():
+            g = fresh('licenses/index.html')
+            ok1 = all(g.locator(f'a[href="../vendor/pdfjs/{p}/LICENSE"]').count() == 1 and ctx.request.get(BASE + f'vendor/pdfjs/{p}/LICENSE').ok for p in ('cmaps', 'iccs'))
+            g.close(); return (ok1, ok1)
+        T('licenses: the PDF.js cmaps and iccs license files are linked and open', licenses)
+
+        # 10. privacy checker map note
+        def map_note():
+            g = fresh('tools/privacy-checker/index.html')
+            g.set_input_files('#ph-file', FX3 + '/gps.jpg'); g.wait_for_selector('#ph-gps:not([hidden])')
+            t = g.inner_text('#ph-map-note'); vis = g.locator('#ph-map-note').is_visible(); g.close()
+            return (vis and 'OpenStreetMap' in t and 'does not open' in t, t)
+        T('privacy checker: a note says opening the map link sends the location to OpenStreetMap', map_note)
+
+        sw = ctx.request.get(BASE + 'sw.js').text()
+        check(f'{vp_name} fix1 service worker cache version is v4 or newer', 'everyday-tools-v4' in sw or 'everyday-tools-v5' in sw)
+        check(f'{vp_name} fix1 no script errors on the fix pages', not errs1, errs1[:4])
+
     foreign = sorted({u for u in requests if not u.startswith(('data:', 'blob:')) and urlparse(u).netloc != HOST})
     check(f'{vp_name}: every request went to {HOST} ({len(requests)} requests)', not foreign, foreign[:5])
     check(f'{vp_name}: no script errors or console errors', not errors, errors[:5])

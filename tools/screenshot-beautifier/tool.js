@@ -78,6 +78,7 @@
   for (const id of ['bg', 'custom', 'frame', 'shadow', 'pad', 'rad']) $(id).addEventListener('input', update);
 
   async function load(file) {
+    img = null; $('dl').disabled = true; $('size').textContent = ''; $('canvas').width = 320; $('canvas').height = 200; // clear the old result while a new file loads or fails
     if (!file) return;
     if (/heic|heif/i.test(file.type + file.name)) return msg('HEIC photos cannot be opened by browsers. Export or share it as JPEG or PNG first.', true);
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) return msg('This file type is not supported. Use a PNG, JPEG or WebP picture.', true);

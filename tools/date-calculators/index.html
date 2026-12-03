@@ -29,7 +29,7 @@
         <div><label class="label" for="b-start">Start date</label><input class="field" id="b-start" type="date"></div>
         <div><label class="label" for="b-end">End date</label><input class="field" id="b-end" type="date"></div>
       </div>
-      <div class="mt-3 flex items-center gap-2"><input id="b-incl" type="checkbox" class="h-6 w-6"><label for="b-incl">Count the end day too</label></div>
+      <label class="mt-3 flex min-h-11 items-center gap-2"><input id="b-incl" type="checkbox" class="h-6 w-6 shrink-0">Count the end day too</label>
       <p class="result mt-4" id="b-result" role="status"></p>
       <p class="hint mt-2" id="b-detail"></p>
     </section>
@@ -39,7 +39,7 @@
         <div><label class="label" for="a-start">Start date</label><input class="field" id="a-start" type="date"></div>
         <div><label class="label" for="a-dir">Direction</label>
           <select class="field" id="a-dir"><option value="1">Add</option><option value="-1">Subtract</option></select></div>
-        <div><label class="label" for="a-n">How many</label><input class="field" id="a-n" type="number" min="0" step="1" value="30"></div>
+        <div><label class="label" for="a-n">How many</label><input class="field" id="a-n" type="text" inputmode="numeric" autocomplete="off" value="30"></div>
         <div><label class="label" for="a-unit">Unit</label>
           <select class="field" id="a-unit"><option value="d">Days</option><option value="w">Weeks</option><option value="m">Months</option><option value="y">Years</option></select></div>
       </div>
@@ -49,7 +49,7 @@
     <section class="card rounded-tl-none" id="p-business" role="tabpanel" aria-labelledby="t-business" hidden>
       <p class="hint">Business days are Monday to Friday. You can list days off (holidays) to skip as well.</p>
       <div class="mt-3"><label class="label" for="h-list">Days off, one per line, like 2026-12-25 (optional)</label>
-        <textarea class="field" id="h-list" rows="3"></textarea></div>
+        <textarea class="field" id="h-list" rows="3" maxlength="20000"></textarea></div>
       <p class="hint mt-1" id="h-note"></p>
       <h2 class="mt-5 text-lg font-bold">Count business days</h2>
       <div class="mt-2 grid gap-4 sm:grid-cols-2">
@@ -61,7 +61,7 @@
       <h2 class="mt-5 text-lg font-bold">Add business days</h2>
       <div class="mt-2 grid gap-4 sm:grid-cols-2">
         <div><label class="label" for="hh-start">Start date</label><input class="field" id="hh-start" type="date"></div>
-        <div><label class="label" for="hh-n">Business days to add (negative goes back)</label><input class="field" id="hh-n" type="number" step="1" value="10"></div>
+        <div><label class="label" for="hh-n">Business days to add (negative goes back)</label><input class="field" id="hh-n" type="text" inputmode="numeric" autocomplete="off" value="10"></div>
       </div>
       <p class="result mt-3" id="hh-result" role="status"></p>
     </section>
@@ -80,7 +80,7 @@
         <div><label class="label" for="c-name">What are you counting down to?</label><input class="field" id="c-name" type="text" maxlength="80" autocomplete="off"></div>
         <div><label class="label" for="c-when">Date and time</label><input class="field" id="c-when" type="datetime-local"></div>
       </div>
-      <div class="mt-3 flex items-center gap-2"><input id="c-z" type="checkbox" class="h-6 w-6"><label for="c-z">Same moment everywhere (otherwise it is this clock time wherever the link is opened)</label></div>
+      <label class="mt-3 flex min-h-11 items-center gap-2"><input id="c-z" type="checkbox" class="h-6 w-6 shrink-0">Same moment everywhere (otherwise it is this clock time wherever the link is opened)</label>
       <h2 class="mt-5 text-xl font-bold" id="c-title"></h2>
       <div class="mt-2 grid grid-cols-4 gap-2 text-center" role="timer" aria-label="Time left">
         <div class="rounded-lg border border-stone-300 bg-stone-50 p-1"><div class="text-2xl font-bold sm:text-3xl" id="c-d">0</div><div class="text-sm text-stone-700">days</div></div>
@@ -100,6 +100,7 @@
   </main>
   <footer id="site-footer"></footer>
   <script src="../../assets/site.js" defer></script>
+  <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
 </body>
 </html>

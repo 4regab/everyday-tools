@@ -102,8 +102,8 @@
 
   $('pdf-go').addEventListener('click', async () => {
     if (!file) return;
-    const kb = Number($('pdf-kb').value.replace(',', '.'));
-    if (!(kb >= 20 && kb <= 25000)) return msg('Type a target between 20 and 25000 KB.', true);
+    const kb = window.ET.num($('pdf-kb').value);
+    if (!(kb >= 20 && kb <= 25000)) return msg(window.ET.numError($('pdf-kb').value) || 'Type a target between 20 and 25000 KB.', true);
     const limit = Math.floor(kb * 1024);
     if (file.size <= limit) return msg('This PDF is already ' + PS.fmt(file.size) + ', under your target of ' + kb + ' KB. Nothing to do.');
     cancelled = false; result = null;

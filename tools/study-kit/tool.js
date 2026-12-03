@@ -5,7 +5,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const KEY = 'everyday-tools:flashcards';
-  const num = (s) => { const t = String(s == null ? '' : s).trim().replace(',', '.'); return t === '' ? NaN : Number(t); };
+  const num = window.ET.num;
   window.ET.tabs($('tablist'), {});
 
   // =============== Flashcards ===============
@@ -76,6 +76,7 @@
     }
     persist(); show();
   }
+  window.ET.fastPaste($('fc-notes'));
   $('fc-make').addEventListener('click', () => make(true));
   $('fc-notes').addEventListener('input', () => { persist(); });
   $('fc-card').addEventListener('click', () => { flipped = !flipped; show(); });

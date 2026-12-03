@@ -11,8 +11,8 @@
   // ---------- money ----------
   const money = (cents) => (cents < 0 ? '-' : '') + S.c + (Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function parseCents(s) {
-    const m = /^(\d{1,9})(?:[.,](\d{1,2}))?$/.exec(String(s).trim());
-    return m ? +m[1] * 100 + +((m[2] || '') + '00').slice(0, 2) : NaN;
+    const v = window.ET.num(s), c = Math.round(v * 100);
+    return v >= 0 && v < 1e9 && Math.abs(v * 100 - c) < 1e-6 ? c : NaN; // at most 2 decimals
   }
   // Split `cents` between the people in `idx` (sorted). The extra cents go to the first people.
   function equal(cents, idx) {
@@ -162,9 +162,9 @@
     S.p.forEach((name, i) => {
       $('e-payer').append(el('option', { value: String(i), text: name }));
       const cid = 'e-q-' + i;
-      const cb = el('input', { type: 'checkbox', id: cid, class: 'h-6 w-6', 'data-i': String(i) });
+      const cb = el('input', { type: 'checkbox', id: cid, class: 'h-6 w-6 shrink-0', 'data-i': String(i) });
       cb.checked = hadBoxes ? ticked.has(i) || i >= hadBoxes : true;
-      $('e-eq-list').append(el('div', { class: 'flex min-h-11 items-center gap-2' }, cb, el('label', { for: cid, text: name })));
+      $('e-eq-list').append(el('label', { class: 'flex min-h-11 items-center gap-2' }, cb, name));
       const id = 'e-c-' + i, inp = el('input', { id, class: 'field', type: 'text', inputmode: 'decimal', autocomplete: 'off' });
       inp.value = typed[i] || '';
       $('e-cu-list').append(el('div', {}, el('label', { class: 'label', for: id, text: name }), inp));
@@ -263,9 +263,12 @@
     commit();
   });
 
+  $('sp-bad-new').addEventListener('click', () => { $('sp-bad').hidden = true; $('sp-msg').textContent = 'Started a new split.'; $('sp-name').focus(); });
   function load() {
     const r = readHash();
+    $('sp-bad').hidden = r.ok;
     if (!r.ok) {
+      $('sp-bad-text').textContent = /^This link could not be read/.test(r.why) ? r.why : 'This link could not be read. ' + r.why;
       S = { c: '$', p: [], e: [] };
       $('sp-msg').textContent = r.why + ' Starting a new split.';
       history.replaceState(null, '', location.pathname + location.search);

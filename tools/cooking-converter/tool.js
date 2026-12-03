@@ -27,7 +27,7 @@
   INGREDIENTS.forEach(([n], i) => $('ingredient').append(el('option', { value: i, text: n })));
   $('from').value = 'cup'; $('to').value = 'g';
 
-  const num = (s) => parseFloat(String(s).replace(',', '.'));
+  const num = window.ET.num;
   function fmt(x) {
     if (!isFinite(x)) return '';
     const a = Math.abs(x);
@@ -52,7 +52,7 @@
     all.textContent = '';
     const [name, gCup] = INGREDIENTS[$('ingredient').value];
     $('density-note').textContent = name + ': about ' + gCup + ' g per US cup (' + (gCup / VOL.cup).toFixed(3) + ' g per ml). Used only when you switch between volume and weight.';
-    if (!(amount >= 0)) { res.textContent = 'Type a number, for example 2 or 1.5.'; return; }
+    if (!(amount >= 0)) { res.textContent = window.ET.numError($('amount').value) || 'Type a number, for example 2 or 1.5.'; return; }
     const d = density();
     res.textContent = fmt(amount) + ' ' + unitName($('from').value) + ' = ' + fmt(convert(amount, $('from').value, $('to').value, d)) + ' ' + unitName($('to').value);
     for (const [u, label] of UNITS) {
@@ -81,7 +81,7 @@
     if (unit === 'G') { const row = GAS[gasSel.value]; c = row[1]; f = row[2]; }
     else {
       const v = num($('oven-val').value);
-      if (!isFinite(v)) { res.textContent = 'Type a temperature, for example 180.'; note.textContent = ''; return; }
+      if (!isFinite(v)) { res.textContent = window.ET.numError($('oven-val').value) || 'Type a temperature, for example 180.'; note.textContent = ''; return; }
       if (unit === 'C') { c = v; f = (v * 9) / 5 + 32; } else { f = v; c = ((v - 32) * 5) / 9; }
     }
     // nearest gas mark by Celsius
@@ -117,7 +117,7 @@
   }
   function updateScale() {
     const a = num($('serv-from').value), b = num($('serv-to').value), out = $('scaled');
-    if (!(a > 0) || !(b > 0)) { out.textContent = 'Type the number of servings in both boxes.'; return; }
+    if (!(a > 0) || !(b > 0)) { out.textContent = window.ET.numError($('serv-from').value) || window.ET.numError($('serv-to').value) || 'Type the number of servings in both boxes.'; return; }
     const k = b / a;
     out.textContent = $('recipe').value.split('\n').map((line) => line.replace(LEAD, (all, sp, n1, dash, n2) => sp + fmtQty(parseQty(n1) * k) + (n2 ? dash + fmtQty(parseQty(n2) * k) : ''))).join('\n');
   }

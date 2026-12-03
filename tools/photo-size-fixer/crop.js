@@ -240,7 +240,7 @@
     const raw = $('sheet-copies').value.trim();
     let n = L.n;
     if (raw) {
-      const v = Number(raw);
+      const v = window.ET.num(raw);
       if (!Number.isInteger(v) || v < 1) { box.textContent = 'Type a whole number of copies, or leave it empty.'; return; }
       n = Math.min(v, L.n);
     }

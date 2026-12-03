@@ -1,11 +1,12 @@
 /* Offline copy. Network first, so updates show up; falls back to the saved copy when offline.
    Only same-host GET requests are saved. Bump CACHE to drop old copies. */
-const CACHE = 'everyday-tools-v3';
+const CACHE = 'everyday-tools-v4';
 
 // Step 2 and 3 pages are saved on install, so they work offline even before first use.
 // Step 3 heavy libraries (Mermaid, OCR program and English data, password rater) are NOT listed here, so a first visit stays light;
 // they are saved the first time the page asks for them. Step 1 pages are saved when first opened. Missing files are skipped, not fatal.
 const PRECACHE = [
+  'assets/num.js',
   'tools/photo-size-fixer/', 'tools/photo-size-fixer/index.html', 'tools/photo-size-fixer/tool.js', 'tools/photo-size-fixer/crop.js', 'tools/photo-size-fixer/pdf.js',
   'tools/printables/', 'tools/printables/index.html', 'tools/printables/tool.js',
   'tools/bill-splitter/', 'tools/bill-splitter/index.html', 'tools/bill-splitter/tool.js',

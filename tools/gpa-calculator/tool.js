@@ -4,7 +4,7 @@
   'use strict';
   const { el } = window.ET;
   const $ = (id) => document.getElementById(id);
-  const num = (s) => { const t = String(s == null ? '' : s).trim().replace(',', '.'); return t === '' ? NaN : Number(t); };
+  const num = window.ET.num;
   const fix = (x, d) => (Math.round(x * Math.pow(10, d) + 1e-9) / Math.pow(10, d)).toFixed(d);
   const say = (id, text, bad) => { const e = $(id); e.textContent = text; e.classList.toggle('text-red-800', !!bad); };
 
@@ -90,8 +90,11 @@
     }
     if (!w) return say('uk-result', 'Add a module with a mark.'), say('uk-detail', '');
     const avg = s / w;
-    const cls = avg >= 70 ? 'First class honours (a First)' : avg >= 60 ? 'Upper second class (2:1)' : avg >= 50 ? 'Lower second class (2:2)' : avg >= 40 ? 'Third class' : 'Below 40: no honours class';
-    say('uk-result', 'Weighted average ' + fix(avg, 1) + '%: ' + cls);
+    const classOf = (x) => x >= 70 ? 'First class honours (a First)' : x >= 60 ? 'Upper second class (2:1)' : x >= 50 ? 'Lower second class (2:2)' : x >= 40 ? 'Third class' : 'Below 40: no honours class';
+    const cls = classOf(avg);
+    // Rounding to 1 decimal must not show a boundary number (like 60.0) next to the class below it: then show the unrounded number.
+    const shown = classOf(+fix(avg, 1)) === cls ? fix(avg, 1) : classOf(+fix(avg, 2)) === cls ? fix(avg, 2) : (Math.floor(avg * 100) / 100).toFixed(2);
+    say('uk-result', 'Weighted average ' + shown + '%: ' + cls);
     say('uk-detail', 'Exact average: ' + fix(avg, 2) + '%. Some universities round or move borderline marks up a class. Check your own rules.');
   }
 
@@ -130,9 +133,10 @@
       if (r.grade === '5.0') fails++;
     }
     if (!w) return say('de-result', 'Add a module with credits.'), say('de-detail', '');
-    const avg = s / w, word = avg <= 1.5 ? 'sehr gut (very good)' : avg <= 2.5 ? 'gut (good)' : avg <= 3.5 ? 'befriedigend (satisfactory)' : avg <= 4.0 ? 'ausreichend (sufficient)' : 'nicht ausreichend (fail)';
+    const avg = s / w, cut = Math.floor(avg * 10 + 1e-9) / 10; // the page's rule: cut after the first decimal, the word follows the cut number
+    const word = cut <= 1.5 ? 'sehr gut (very good)' : cut <= 2.5 ? 'gut (good)' : cut <= 3.5 ? 'befriedigend (satisfactory)' : cut <= 4.0 ? 'ausreichend (sufficient)' : 'nicht ausreichend (fail)';
     say('de-result', 'Average ' + fix(avg, 2) + ': ' + word);
-    say('de-detail', 'Cut after the first decimal without rounding: ' + (Math.floor(avg * 10 + 1e-9) / 10).toFixed(1) + '. Lower is better.' + (fails ? ' ' + fails + ' module' + (fails > 1 ? 's are' : ' is') + ' failed (5.0) and would need a resit.' : ''));
+    say('de-detail', 'Cut after the first decimal without rounding: ' + cut.toFixed(1) + '. Lower is better.' + (fails ? ' ' + fails + ' module' + (fails > 1 ? 's are' : ' is') + ' failed (5.0) and would need a resit.' : ''));
   }
 
   // ---- Australia ----

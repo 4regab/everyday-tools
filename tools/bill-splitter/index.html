@@ -24,6 +24,10 @@
         <button type="button" class="btn" id="sp-copy">Copy link</button>
         <button type="button" class="btn-2" id="sp-new">Start new</button>
       </div>
+      <div id="sp-bad" role="alert" class="mt-3 rounded-lg border border-red-700 bg-red-50 p-3 text-red-900" hidden>
+        <p id="sp-bad-text"></p>
+        <button type="button" class="btn mt-2" id="sp-bad-new">Start new</button>
+      </div>
       <p class="hint mt-2" id="sp-msg" role="status">Anyone with the link sees the same split and can change their own copy. The link keeps the data after the # sign, which your browser does not send to the website.</p>
     </section>
 
@@ -76,6 +80,7 @@
   </main>
   <footer id="site-footer"></footer>
   <script src="../../assets/site.js" defer></script>
+  <script src="../../assets/num.js" defer></script>
   <script src="tool.js" defer></script>
 </body>
 </html>
