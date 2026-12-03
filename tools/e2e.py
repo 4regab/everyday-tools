@@ -47,6 +47,7 @@ PAGES = [('hub', ''), ('licenses', 'licenses/index.html'), ('cooking', 'tools/co
          ('beaut', 'tools/screenshot-beautifier/index.html'), ('audio', 'tools/audio-tools/index.html'),
          ('privacy', 'tools/privacy-checker/index.html')]
 VIEWPORTS = [('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 800})]
+VIEWPORTS = [v for v in VIEWPORTS if v[0] in os.environ.get('VP', 'phone,desktop').split(',')]  # VP=desktop runs one size only
 
 CONTRAST_JS = """() => {
   const parse = c => { const m = c.match(/[\\d.]+/g).map(Number); return {r:m[0], g:m[1], b:m[2], a: m.length > 3 ? m[3] : 1}; };
@@ -1017,6 +1018,7 @@ def run_vp(p, vp_name, vp):
             g.goto(BASE + path); g.wait_for_selector('#site-header a'); return g
 
         def T(name, fn):
+            if any(x and x in name for x in os.environ.get('SKIP', '').split('|')): return  # SKIP='freeze: pasting|freeze: a 20,000' leaves out tests that hang on old code
             try:
                 r = fn()
                 check(f'{vp_name} fix1 {name}', r is True or (isinstance(r, tuple) and r[0]), r if not r is True else '')

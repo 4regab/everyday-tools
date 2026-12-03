@@ -16,7 +16,8 @@ A free website with 17 small tools that run in the browser. No sign-up, no serve
 1. Static check (no browser): `node tools/check.mjs`. Checks that all 17 tools are listed and ready, each page has a title, description and "How it works", each is in the sitemap, each vendor folder has a LICENSE, nothing loads from another host, no `innerHTML`, and the footer promise is exact. Add `--write` to rebuild the sitemap first.
 2. Browser check: `python3 tools/e2e.py <base-url> <out-dir>`. Needs python3 with `playwright`, `Pillow`, and a Chromium (set `CHROME=/path/to/chrome`). Optional `cv2` reads QR codes back. It opens every page at 390x844 (phone) and 1280x800 (desktop), uses each tool with real inputs, and fails on any request to a host other than the one tested. It also repeats the pages with the network off. Screenshots and `results.json` go to `<out-dir>`. Set `ONLY=diagram,ocr,beaut,audio,privacy` to run only some sections.
    - Test files: `FIXTURES` (older tools) and `FIXTURES3` (Step 3: OCR picture, test WAV, test MP4 and WebM with sound, JPEG with GPS). They are kept outside this repo, in the build notes folder.
-3. Local preview: `python3 -m http.server 8080 --bind 127.0.0.1 --directory .`, then run the browser check against `http://127.0.0.1:8080/`.
+3. Number reader tests: `node tools/num.test.mjs` (the shared reader is `assets/num.js`; `check.mjs` runs it too). `ONLY=fix1` runs only the fix-round-1 browser tests; `VP=desktop` runs one screen size.
+4. Local preview: `python3 -m http.server 8080 --bind 127.0.0.1 --directory .`, then run the browser check against `http://127.0.0.1:8080/`.
 
 ## Move the site to main
 
