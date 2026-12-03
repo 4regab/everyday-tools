@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screenshot beautifier: background, frame and shadow for your screenshots</title>
+  <meta name="description" content="Put a screenshot on a clean color or gradient background with padding, rounded corners, a shadow and an optional browser or phone frame. Download it as a PNG. It runs in your browser.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-3">Skip to main content</a>
+  <header id="site-header"></header>
+  <main id="main" class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+    <h1 class="text-3xl font-bold">Screenshot beautifier</h1>
+    <p class="mt-2 max-w-2xl text-stone-700">Put a screenshot on a clean background with rounded corners, a shadow and an optional window frame. Then download it as a PNG.</p>
+    <noscript><p class="card mt-4">This tool needs JavaScript. Please turn it on for this site.</p></noscript>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+      <div class="card">
+        <label class="label" for="file">Screenshot (PNG, JPEG or WebP)</label>
+        <input class="field" id="file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+        <p class="hint mt-2">You can also paste a copied screenshot anywhere on this page (Ctrl+V, or paste on a phone).</p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div><label class="label" for="bg">Background</label>
+            <select class="field" id="bg">
+              <option value="solid:#ffffff">White</option>
+              <option value="solid:#e7e5e4">Light gray</option>
+              <option value="solid:#0f172a">Dark blue</option>
+              <option value="solid:#0f766e">Teal</option>
+              <option value="grad:#f97316,#ec4899" selected>Sunset gradient</option>
+              <option value="grad:#06b6d4,#3b82f6">Ocean gradient</option>
+              <option value="grad:#22c55e,#0f766e">Forest gradient</option>
+              <option value="grad:#8b5cf6,#ec4899">Purple gradient</option>
+              <option value="custom">Your own color</option>
+            </select></div>
+          <div id="custom-wrap" hidden><label class="label" for="custom">Your color</label>
+            <input class="field p-1" id="custom" type="color" value="#fde68a"></div>
+          <div><label class="label" for="frame">Frame</label>
+            <select class="field" id="frame">
+              <option value="none">None</option>
+              <option value="browser">Browser window</option>
+              <option value="phone">Phone</option>
+            </select></div>
+          <div><label class="label" for="shadow">Shadow</label>
+            <select class="field" id="shadow">
+              <option value="0">None</option>
+              <option value="1" selected>Soft</option>
+              <option value="2">Strong</option>
+            </select></div>
+          <div><label class="label" for="pad">Padding: <span id="pad-v">64</span> px</label>
+            <input class="block min-h-11 w-full" id="pad" type="range" min="0" max="200" step="4" value="64"></div>
+          <div><label class="label" for="rad">Corner radius: <span id="rad-v">16</span> px</label>
+            <input class="block min-h-11 w-full" id="rad" type="range" min="0" max="60" step="2" value="16"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p id="msg" class="rounded-lg border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800" role="status">Choose a screenshot to start.</p>
+        <div class="mt-4 flex justify-center overflow-auto rounded-lg border border-stone-300 bg-stone-100 p-2">
+          <canvas id="canvas" width="320" height="200" class="h-auto max-w-full" role="img" aria-label="Preview of your finished picture"></canvas>
+        </div>
+        <p class="hint mt-2" id="size"></p>
+        <div class="mt-4"><button type="button" class="btn" id="dl" disabled>Download PNG</button></div>
+      </div>
+    </div>
+
+    <section class="mt-8" aria-labelledby="how">
+      <h2 id="how" class="text-xl font-bold">How it works</h2>
+      <p class="mt-2 max-w-3xl text-stone-700">The page draws your screenshot on a canvas (a drawing area in your browser) with the background, frame and shadow you pick. The download is a PNG made on your device, and your screenshot is never sent anywhere. Very large screenshots are made smaller first, to a width of at most 2400 pixels, so a phone can finish the picture. The frames are simple shapes drawn by this page.</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="../../assets/site.js" defer></script>
+  <script src="tool.js" defer></script>
+</body>
+</html>
